@@ -733,9 +733,9 @@ function rcube_calendar_ui(settings)
 
     /*** public methods ***/
 	//public method to show the print dialog.
-	this.print_calendars = function() {
+	this.print_calendars = function(view) {
       
-        calendars_print_dialog('new');
+        window.open ("?_task=calendar&_action=print&nview="+view.name+"","rc_print_calendars","width=670");
       
     };
 
@@ -1335,7 +1335,7 @@ window.rcmail && rcmail.addEventListener('init', function(evt) {
 
   // configure toolbar buttons
   rcmail.register_command('addevent', function(){ cal.add_event(); }, true);
-  rcmail.register_command('print', function(){ cal.print_calendars(); }, true);
+  rcmail.register_command('print', function(){ cal.print_calendars($('#calendar').fullCalendar('getView')); }, true);
 
   // configure list operations
   rcmail.register_command('calendar-create', function(){ cal.calendar_edit_dialog(null); }, true);
