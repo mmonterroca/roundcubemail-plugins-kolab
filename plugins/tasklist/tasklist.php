@@ -1540,6 +1540,7 @@ class tasklist extends rcube_plugin
     public function pending_alarms($p)
     {
         $this->load_driver();
+
         if ($alarms = $this->driver->pending_alarms($p['time'] ?: time())) {
             foreach ($alarms as $alarm) {
                 // encode alarm object to suit the expectations of the calendaring code
@@ -1562,6 +1563,7 @@ class tasklist extends rcube_plugin
     public function dismiss_alarms($p)
     {
         $this->load_driver();
+
         foreach ((array)$p['ids'] as $id) {
             if (strpos($id, 'task:') === 0) {
                 $p['success'] |= $this->driver->dismiss_alarm(substr($id, 5), $p['snooze']);
