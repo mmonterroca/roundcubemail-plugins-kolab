@@ -222,7 +222,7 @@ class kolab_ldap extends rcube_ldap_generic
 
         }  // end foreach hosts
 
-        if (!is_resource($this->conn)) {
+        if (empty($this->conn)) {
             rcube::raise_error(['code' => 100, 'type' => 'ldap',
                 'file' => __FILE__, 'line' => __LINE__,
                 'message' => "Could not connect to any LDAP server"], true);
