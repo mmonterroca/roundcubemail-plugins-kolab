@@ -262,7 +262,7 @@ abstract class kolab_format_xcal extends kolab_format
                     $value  = '';
                     $time   = '';
 
-                    if      ($w = $offset->weeks()) {
+                    if ($w = $offset->weeks()) {
                         $value .= $w . 'W';
                     } elseif ($d = $offset->days()) {
                         $value .= $d . 'D';
@@ -292,7 +292,7 @@ abstract class kolab_format_xcal extends kolab_format
                 if (($duration = $alarm->duration()) && $duration->isValid()) {
                     $value = $time = '';
 
-                    if      ($w = $duration->weeks()) {
+                    if ($w = $duration->weeks()) {
                         $value .= $w . 'W';
                     } elseif ($d = $duration->days()) {
                         $value .= $d . 'D';

@@ -159,7 +159,7 @@ class kolab_format_contact extends kolab_format
 
         // addresses
         $adrs = new vectoraddress();
-        foreach ((array)($object['address'] ?? [])as $address) {
+        foreach ((array)($object['address'] ?? []) as $address) {
             $adr = new Address();
             $type = $this->addresstypes[$address['type']];
             if (isset($type)) {

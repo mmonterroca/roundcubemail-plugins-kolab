@@ -141,7 +141,7 @@ class kolab_folders extends rcube_plugin
         if (!empty($skip_namespace)) {
             $storage = $this->rc->get_storage();
             foreach ((array)$skip_namespace as $ns) {
-                foreach((array)$storage->get_namespace($ns) as $root) {
+                foreach ((array)$storage->get_namespace($ns) as $root) {
                     $skip_roots[] = rtrim($root[0], $root[1]);
                 }
             }

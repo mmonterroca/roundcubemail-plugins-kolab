@@ -558,8 +558,7 @@ class carddav_contacts extends rcube_addressbook
                     }
                     $this->readonly = true;  // set source to read-only
                 }
-        */
-        elseif ($object = $this->storage->get_object($uid)) {
+        */ elseif ($object = $this->storage->get_object($uid)) {
             $rec = $this->_to_rcube_contact($object);
         }
 

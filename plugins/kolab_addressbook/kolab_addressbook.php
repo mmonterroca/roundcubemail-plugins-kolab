@@ -186,7 +186,7 @@ class kolab_addressbook extends rcube_plugin
         $sources = (array) $this->rc->get_address_sources();
 
         // list all non-kolab sources first (also exclude hidden sources), special folders will go last
-        foreach ($sources  as $j => $source) {
+        foreach ($sources as $j => $source) {
             $id = strval(strlen($source['id']) ? $source['id'] : $j);
             if (!empty($source['kolab']) || !empty($source['hidden'])) {
                 continue;
