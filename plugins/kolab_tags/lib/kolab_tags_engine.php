@@ -26,7 +26,6 @@ class kolab_tags_engine
     private $backend;
     private $plugin;
     private $rc;
-    private $taglist;
 
     /**
      * Class constructor
@@ -35,11 +34,16 @@ class kolab_tags_engine
     {
         $plugin->require_plugin('libkolab');
 
-        require_once $plugin->home . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'kolab_tags_backend.php';
-
-        $this->backend = new kolab_tags_backend();
         $this->plugin  = $plugin;
         $this->rc      = $plugin->rc;
+
+        $driver = $this->rc->config->get('kolab_tags_driver') ?: 'database';
+        $class = "\\KolabTags\\Drivers\\" . ucfirst($driver) . "\\Driver";
+
+        require_once "{$plugin->home}/drivers/DriverInterface.php";
+        require_once "{$plugin->home}/drivers/{$driver}/Driver.php";
+
+        $this->backend = new $class();
     }
 
     /**
@@ -145,7 +149,6 @@ class kolab_tags_engine
             $this->rc->output->command('plugin.kolab_tags', $response);
         }
 
-
         $this->rc->output->send();
     }
 
@@ -154,65 +157,24 @@ class kolab_tags_engine
      */
     public function action_remove()
     {
-        $tag     = rcube_utils::get_input_value('_tag', rcube_utils::INPUT_POST);
-        $filter  = $tag == '*' ? [] : [['uid', '=', explode(',', $tag)]];
+        $tag = rcube_utils::get_input_value('_tag', rcube_utils::INPUT_POST);
+        $filter = $tag == '*' ? [] : [['uid', '=', explode(',', $tag)]];
         $taglist = $this->backend->list_tags($filter);
-        $filter  = [];
-        $tags    = [];
-
-        foreach (rcmail::get_uids() as $mbox => $uids) {
-            if ($uids === '*') {
-                $filter[$mbox] = $this->build_member_url(['folder' => $mbox]);
-            } else {
-                foreach ((array)$uids as $uid) {
-                    $filter[$mbox][] = $this->build_member_url([
-                            'folder' => $mbox,
-                            'uid'    => $uid,
-                    ]);
-                }
-            }
-        }
+        $tags = [];
 
         // for every tag...
         foreach ($taglist as $tag) {
-            $updated = false;
+            $error = !$this->backend->remove_tag_members($tag, rcmail::get_uids());
 
-            // @todo: make sure members list is up-to-date (UIDs are up-to-date)
-
-            // ...filter members by folder/uid prefix
-            foreach ((array) $tag['members'] as $idx => $member) {
-                foreach ($filter as $members) {
-                    // list of prefixes
-                    if (is_array($members)) {
-                        foreach ($members as $message) {
-                            if ($member == $message || strpos($member, $message . '?') === 0) {
-                                unset($tag['members'][$idx]);
-                                $updated = true;
-                            }
-                        }
-                    }
-                    // one prefix (all messages in a folder)
-                    else {
-                        if (preg_match('/^' . preg_quote($members, '/') . '\/[0-9]+(\?|$)/', $member)) {
-                            unset($tag['members'][$idx]);
-                            $updated = true;
-                        }
-                    }
-                }
-            }
-
-            // update tag object
-            if ($updated) {
-                if (!$this->backend->update($tag)) {
-                    $error = true;
-                }
+            if ($error) {
+                break;
             }
 
             $tags[] = $tag['uid'];
         }
 
         if (!empty($error)) {
-            if ($_POST['_from'] != 'show') {
+            if (!isset($_POST['_from']) || $_POST['_from'] != 'show') {
                 $this->rc->output->show_message($this->plugin->gettext('untaggingerror'), 'error');
                 $this->rc->output->command('list_mailbox');
             }
@@ -227,49 +189,33 @@ class kolab_tags_engine
      */
     public function action_add()
     {
-        $tag     = rcube_utils::get_input_value('_tag', rcube_utils::INPUT_POST);
-        $storage = $this->rc->get_storage();
-        $members = [];
-
-        // build list of members
-        foreach (rcmail::get_uids() as $mbox => $uids) {
-            if ($uids === '*') {
-                $index = $storage->index($mbox, null, null, true);
-                $uids  = $index->get();
-                $msgs  = $storage->fetch_headers($mbox, $uids, false);
-            } else {
-                $msgs = $storage->fetch_headers($mbox, $uids, false);
-            }
-            // fetch_headers doesn't detect IMAP errors, so we make sure we get something back.
-            if (!empty($uids) && empty($msgs)) {
-                throw new Exception("Failed to find relation members, check the IMAP log.");
-            }
-
-            $members = array_merge($members, $this->build_members($mbox, $msgs));
-        }
+        $tag = rcube_utils::get_input_value('_tag', rcube_utils::INPUT_POST);
+        $taglist = [];
 
         // create a new tag?
         if (!empty($_POST['_new'])) {
             $object = [
-                'name'    => $tag,
-                'members' => $members,
+                'name' => $tag,
             ];
 
             $object = $this->backend->create($object);
             $error  = $object === false;
+            if ($object) {
+                $taglist[] = $object;
+            }
         }
         // use existing tags (by UID)
         else {
             $filter  = [['uid', '=', explode(',', $tag)]];
             $taglist = $this->backend->list_tags($filter);
+        }
 
+        if (empty($error)) {
             // for every tag...
             foreach ($taglist as $tag) {
-                $tag['members'] = array_unique(array_merge((array) $tag['members'], $members));
-
-                // update tag object
-                if (!$this->backend->update($tag)) {
-                    $error = true;
+                $error = !$this->backend->add_tag_members($tag, rcmail::get_uids());
+                if ($error) {
+                    break;
                 }
             }
         }
@@ -307,12 +253,6 @@ class kolab_tags_engine
     public function taglist($attrib)
     {
         $taglist = $this->backend->list_tags();
-
-        // Performance: Save the list for later
-        if ($this->rc->action == 'show' || $this->rc->action == 'preview') {
-            $this->taglist = $taglist;
-        }
-
         $taglist = array_map([$this, 'parse_tag'], $taglist);
 
         $this->rc->output->set_env('tags', $taglist);
@@ -330,30 +270,7 @@ class kolab_tags_engine
             return;
         }
 
-        // get tags list
-        $taglist = $this->backend->list_tags();
-
-        // get message UIDs
-        $message_tags = [];
-        foreach ($args['messages'] as $msg) {
-            $message_tags[$msg->uid . '-' . $msg->folder] = null;
-        }
-
-        $uids = array_keys($message_tags);
-
-        foreach ($taglist as $tag) {
-            $tag = $this->parse_tag($tag, true);
-
-            foreach ((array) $tag['uids'] as $folder => $_uids) {
-                array_walk($_uids, function (&$uid, $key, $folder) { $uid .= '-' . $folder; }, $folder);
-
-                foreach (array_intersect($uids, $_uids) as $uid) {
-                    $message_tags[$uid][] = $tag['uid'];
-                }
-            }
-        }
-
-        $this->rc->output->set_env('message_tags', array_filter($message_tags));
+        $this->rc->output->set_env('message_tags', $this->backend->members_tags($args['messages']));
 
         // @TODO: tag counters for the whole folder (search result)
 
@@ -365,21 +282,20 @@ class kolab_tags_engine
      */
     public function message_headers_handler($args)
     {
-        $taglist = $this->taglist ?: $this->backend->list_tags();
-        $uid     = $args['uid'];
-        $folder  = $args['folder'];
-        $tags    = [];
+        $taglist = $this->backend->list_tags();
 
-        foreach ($taglist as $tag) {
-            $tag = $this->parse_tag($tag, true, false);
-            if (!empty($tag['uids'][$folder]) && in_array($uid, (array) $tag['uids'][$folder])) {
-                unset($tag['uids']);
-                $tags[] = $tag;
+        if (!empty($taglist)) {
+            $tag_uids = $this->backend->members_tags([$args['headers']]);
+
+            if (!empty($tag_uids)) {
+                $tag_uids = array_first($tag_uids);
+                $taglist = array_filter($taglist, function ($tag) use ($tag_uids) {
+                    return in_array($tag['uid'], $tag_uids);
+                });
+                $taglist = array_map([$this, 'parse_tag'], $taglist);
+
+                $this->rc->output->set_env('message_tags', $taglist);
             }
-        }
-
-        if (!empty($tags)) {
-            $this->rc->output->set_env('message_tags', $tags);
         }
 
         return $args;
@@ -402,6 +318,7 @@ class kolab_tags_engine
         $tags = $this->backend->list_tags([['uid', '=', $args['search_tags']]]);
 
         // sanity check (that should not happen)
+        // TODO: This is driver-specific and should be moved to drivers
         if (empty($tags)) {
             if ($orig_folder) {
                 $storage->set_folder($orig_folder);
@@ -410,32 +327,25 @@ class kolab_tags_engine
             return $args;
         }
 
-        $search  = [];
-        $folders = (array) $args['folder'];
+        $criteria = [];
+        $folders = $args['folder'] = (array) $args['folder'];
+        $search = $args['search'];
 
-        // collect folders and uids
         foreach ($tags as $tag) {
-            $tag = $this->parse_tag($tag, true);
+            $res = $this->backend->members_search_criteria($tag, $args['folder']);
 
-            // tag has no members -> empty search result
-            if (empty($tag['uids'])) {
+            if (empty($res)) {
+                // If any tag has no members in any folder we can skip the other tags
                 goto empty_result;
             }
 
-            foreach ($tag['uids'] as $folder => $uid_list) {
-                $search[$folder] = array_merge($search[$folder] ?? [], $uid_list);
+            $criteria = array_intersect_key($criteria, $res);
+            $args['folder'] = array_keys($res);
+
+            foreach ($res as $folder => $value) {
+                $current = !empty($criteria[$folder]) ? $criteria[$folder] : trim($search);
+                $criteria[$folder] = ($current == 'ALL' ? '' : ($current . ' ')) . $value;
             }
-        }
-
-        $search   = array_map('array_unique', $search);
-        $criteria = [];
-
-        // modify search folders/criteria
-        $args['folder'] = array_intersect($folders, array_keys($search));
-
-        foreach ($args['folder'] as $folder) {
-            $criteria[$folder] = ($args['search'] != 'ALL' ? trim($args['search']) . ' ' : '')
-                . 'UID ' . rcube_imap_generic::compressMessageSet($search[$folder]);
         }
 
         if (!empty($args['folder'])) {
@@ -445,8 +355,8 @@ class kolab_tags_engine
             empty_result:
 
             if (count($folders) > 1) {
-                $args['result'] = new rcube_result_multifolder($args['folder']);
-                foreach ($args['folder'] as $folder) {
+                $args['result'] = new rcube_result_multifolder($folders);
+                foreach ($folders as $folder) {
                     $index = new rcube_result_index($folder, '* SORT');
                     $args['result']->add($index);
                 }
@@ -454,7 +364,7 @@ class kolab_tags_engine
                 $class  = 'rcube_result_' . ($args['threading'] ? 'thread' : 'index');
                 $result = $args['threading'] ? '* THREAD' : '* SORT';
 
-                $args['result'] = new $class($args['folder'] ?? 'INBOX', $result);
+                $args['result'] = new $class(array_first($folders) ?: 'INBOX', $result);
             }
         }
 
@@ -488,62 +398,13 @@ class kolab_tags_engine
     /**
      * "Convert" tag object to simple array for use in javascript
      */
-    private function parse_tag($tag, $list = false, $force = true)
+    private function parse_tag($tag)
     {
-        $result = [
+        return [
             'uid'   => $tag['uid'],
             'name'  => $tag['name'],
             'color' => $tag['color'] ?? null,
+            'immutableName' => !empty($this->backend->immutableName),
         ];
-
-        if ($list) {
-            $result['uids'] = $this->get_tag_messages($tag, $force);
-        }
-
-        return $result;
-    }
-
-    /**
-     * Resolve members to folder/UID
-     *
-     * @param array $tag Tag object
-     *
-     * @return array Folder/UID list
-     */
-    protected function get_tag_messages(&$tag, $force = true)
-    {
-        return kolab_storage_config::resolve_members($tag, $force);
-    }
-
-    /**
-     * Build array of member URIs from set of messages
-     */
-    protected function build_members($folder, $messages)
-    {
-        return kolab_storage_config::build_members($folder, $messages);
-    }
-
-    /**
-     * Parses tag member string
-     *
-     * @param string $url Member URI
-     *
-     * @return array Message folder, UID, Search headers (Message-Id, Date)
-     */
-    protected function parse_member_url($url)
-    {
-        return kolab_storage_config::parse_member_url($url);
-    }
-
-    /**
-     * Builds member URI
-     *
-     * @param array $params Message folder, UID, Search headers (Message-Id, Date)
-     *
-     * @return string $url Member URI
-     */
-    protected function build_member_url($params)
-    {
-        return kolab_storage_config::build_member_url($params);
     }
 }

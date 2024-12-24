@@ -1,0 +1,4 @@
+<?php
+
+// Storage backend type (database, kolab, annotate)
+$config['kolab_tags_driver'] = 'kolab';

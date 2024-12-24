@@ -37,6 +37,7 @@ class tasklist_caldav_driver extends tasklist_driver
     private $lists;
     private $folders = [];
     private $tasks   = [];
+    private $tags    = [];
     private $bonnie_api = false;
 
 
@@ -451,7 +452,7 @@ class tasklist_caldav_driver extends tasklist_driver
      */
     public function get_tags()
     {
-        return [];
+        return $this->tags;
     }
 
     /**
@@ -1130,8 +1131,12 @@ class tasklist_caldav_driver extends tasklist_driver
             'sequence' => $record['sequence'] ?? null,
             'list' => $list_id,
             'links' => [], // $record['links'],
-            'tags' => [], // $record['tags'],
         ];
+
+        $task['tags'] = (array) ($record['categories'] ?? []);
+        if (!empty($task['tags'])) {
+            $this->tags = array_merge($this->tags, $task['tags']);
+        }
 
         // convert from DateTime to internal date format
         if (isset($record['due']) && $record['due'] instanceof DateTimeInterface) {
@@ -1269,7 +1274,9 @@ class tasklist_caldav_driver extends tasklist_driver
             $object['sequence'] = $old['sequence'];
         }
 
-        unset($object['tempid'], $object['raw'], $object['list'], $object['flagged'], $object['tags'], $object['created']);
+        $object['categories'] = (array) ($task['tags'] ?? []);
+
+        unset($object['tempid'], $object['raw'], $object['list'], $object['flagged'], $object['created']);
 
         return $object;
     }
@@ -1536,15 +1543,6 @@ class tasklist_caldav_driver extends tasklist_driver
      */
     public function get_message_reference($uri_or_headers, $folder = null)
     {
-        /*
-                if (is_object($uri_or_headers)) {
-                    $uri_or_headers = kolab_storage_config::get_message_uri($uri_or_headers, $folder);
-                }
-
-                if (is_string($uri_or_headers)) {
-                    return kolab_storage_config::get_message_reference($uri_or_headers, 'task');
-                }
-        */
         return false;
     }
 
@@ -1556,16 +1554,6 @@ class tasklist_caldav_driver extends tasklist_driver
     public function get_message_related_tasks($headers, $folder)
     {
         return [];
-        /*
-                $config = kolab_storage_config::get_instance();
-                $result = $config->get_message_relations($headers, $folder, 'task');
-
-                foreach ($result as $idx => $rec) {
-                    $result[$idx] = $this->_to_rcube_task($rec, kolab_storage::folder_id($rec['_mailbox']));
-                }
-
-                return $result;
-        */
     }
 
     /**

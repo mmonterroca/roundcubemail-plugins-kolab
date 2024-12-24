@@ -393,7 +393,7 @@ function tag_form_dialog(id)
     content.append(row1.append(name_label).append($('<div class="col-sm-10">').append(name_input)))
         .append(row2.append(color_label).append($('<div class="col-sm-10">').append(color_input)))
         .show();
-    name_input.focus();
+    name_input.prop('disabled', tag && tag.immutableName).focus();
     color_input.minicolors(rcmail.env.minicolors_config || {});
 }
 

@@ -413,7 +413,7 @@ class kolab_storage_dav_cache extends kolab_storage_cache
 
         $sql_query = "SELECT " . ($uids ? "`uid`" : '*')
             . " FROM `{$this->cache_table}` WHERE `folder_id` = ?"
-            . $this->_sql_where($query)
+            . self::sql_where($query)
             . (!empty($this->order_by) ? " ORDER BY " . $this->order_by : '');
 
         $sql_result = $this->limit ?
@@ -454,7 +454,7 @@ class kolab_storage_dav_cache extends kolab_storage_cache
 
         $sql_result = $this->db->query(
             "SELECT COUNT(*) AS `numrows` FROM `{$this->cache_table}` " .
-            "WHERE `folder_id` = ?" . $this->_sql_where($query),
+            "WHERE `folder_id` = ?" . self::sql_where($query),
             $this->folder_id
         );
 

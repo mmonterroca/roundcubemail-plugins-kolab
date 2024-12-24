@@ -57,12 +57,12 @@ class kolab_tags extends rcube_plugin
     private function engine()
     {
         if ($this->engine === null) {
-            // the files module can be enabled/disabled by the kolab_auth plugin
+            // the plugin can be enabled/disabled by the kolab_auth plugin
             if ($this->rc->config->get('kolab_tags_disabled') || !$this->rc->config->get('kolab_tags_enabled', true)) {
                 return $this->engine = false;
             }
 
-            //            $this->load_config();
+            $this->load_config();
 
             require_once $this->home . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'kolab_tags_engine.php';
 
@@ -77,13 +77,11 @@ class kolab_tags extends rcube_plugin
      */
     public function startup($args)
     {
-        // call this from startup to give a chance to set
-        // kolab_files_enabled/disabled in kolab_auth plugin
-        if ($this->rc->output->type != 'html') {
-            return;
-        }
-
         if ($engine = $this->engine()) {
+            if ($this->rc->output->type != 'html') {
+                return;
+            }
+
             $engine->ui();
         }
     }

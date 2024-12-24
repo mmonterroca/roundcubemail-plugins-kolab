@@ -401,6 +401,7 @@ class VcalendarTest extends PHPUnit\Framework\TestCase
         $this->assertStringContainsString('UID:ac6b0aee-2519-4e5c-9a25-48c57064c9f0', $ics, "Event UID");
         $this->assertStringContainsString('SEQUENCE:' . $event['sequence'], $ics, "Export Sequence number");
         $this->assertStringContainsString('DESCRIPTION:*Exported by', $ics, "Export Description");
+        $this->assertStringContainsString('CATEGORIES:test1,test2', $ics, "VCALENDAR categories property");
         $this->assertStringContainsString('ORGANIZER;CN=Rolf Test:mailto:rolf@', $ics, "Export organizer");
         $this->assertMatchesRegularExpression('/ATTENDEE.*;ROLE=REQ-PARTICIPANT/', $ics, "Export Attendee ROLE");
         $this->assertMatchesRegularExpression('/ATTENDEE.*;PARTSTAT=NEEDS-ACTION/', $ics, "Export Attendee Status");

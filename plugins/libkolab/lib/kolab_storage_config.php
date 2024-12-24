@@ -448,7 +448,7 @@ class kolab_storage_config
      *
      * @return array Folder/UIDs list
      */
-    public static function resolve_members(&$tag, $force = true)
+    public static function resolve_members(&$tag, $force = true, $update = true)
     {
         $result = [];
 
@@ -558,7 +558,9 @@ class kolab_storage_config
 
             // update tag object with new members list
             $tag['members'] = array_unique($tag['members']);
-            kolab_storage_config::get_instance()->save($tag, 'relation');
+            if ($update) {
+                kolab_storage_config::get_instance()->save($tag, 'relation');
+            }
         }
 
         return $result;

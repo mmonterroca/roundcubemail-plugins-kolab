@@ -80,7 +80,7 @@ class kolab_storage_cache_configuration extends kolab_storage_cache
     /**
      * Helper method to compose a valid SQL query from pseudo filter triplets
      */
-    protected function _sql_where($query)
+    public static function sql_where($query)
     {
         if (is_array($query)) {
             foreach ($query as $idx => $param) {
@@ -100,7 +100,7 @@ class kolab_storage_cache_configuration extends kolab_storage_cache
             }
         }
 
-        return parent::_sql_where($query);
+        return parent::sql_where($query);
     }
 
     /**

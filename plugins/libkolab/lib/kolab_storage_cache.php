@@ -777,7 +777,7 @@ class kolab_storage_cache
 
             $sql_query = "SELECT " . ($fetchall ? '*' : "`msguid` AS `_msguid`, `uid`")
                 . " FROM `{$this->cache_table}` WHERE `folder_id` = ?"
-                . $this->_sql_where($query)
+                . static::sql_where($query)
                 . (!empty($this->order_by) ? " ORDER BY " . $this->order_by : '');
 
             $sql_result = $this->limit ?
@@ -866,7 +866,7 @@ class kolab_storage_cache
 
             $sql_result = $this->db->query(
                 "SELECT COUNT(*) AS `numrows` FROM `{$this->cache_table}` " .
-                "WHERE `folder_id` = ?" . $this->_sql_where($query),
+                "WHERE `folder_id` = ?" . static::sql_where($query),
                 $this->folder_id
             );
 
@@ -946,40 +946,42 @@ class kolab_storage_cache
     /**
      * Helper method to compose a valid SQL query from pseudo filter triplets
      */
-    protected function _sql_where($query)
+    public static function sql_where($query)
     {
+        $db = rcube::get_instance()->get_dbh();
         $sql_where = '';
+
         foreach ((array) $query as $param) {
             if (is_array($param[0])) {
                 $subq = [];
                 foreach ($param[0] as $q) {
-                    $subq[] = preg_replace('/^\s*AND\s+/i', '', $this->_sql_where([$q]));
+                    $subq[] = preg_replace('/^\s*AND\s+/i', '', static::sql_where([$q]));
                 }
                 if (!empty($subq)) {
                     $sql_where .= ' AND (' . implode($param[1] == 'OR' ? ' OR ' : ' AND ', $subq) . ')';
                 }
                 continue;
             } elseif ($param[1] == '=' && is_array($param[2])) {
-                $qvalue = '(' . implode(',', array_map([$this->db, 'quote'], $param[2])) . ')';
+                $qvalue = '(' . implode(',', array_map([$db, 'quote'], $param[2])) . ')';
                 $param[1] = 'IN';
             } elseif ($param[1] == '~' || $param[1] == 'LIKE' || $param[1] == '!~' || $param[1] == '!LIKE') {
                 $not = ($param[1] == '!~' || $param[1] == '!LIKE') ? 'NOT ' : '';
                 $param[1] = $not . 'LIKE';
-                $qvalue = $this->db->quote('%' . preg_replace('/(^\^|\$$)/', ' ', $param[2]) . '%');
+                $qvalue = $db->quote('%' . preg_replace('/(^\^|\$$)/', ' ', $param[2]) . '%');
             } elseif ($param[1] == '~*' || $param[1] == '!~*') {
                 $not = $param[1][1] == '!' ? 'NOT ' : '';
                 $param[1] = $not . 'LIKE';
-                $qvalue = $this->db->quote(preg_replace('/(^\^|\$$)/', ' ', $param[2]) . '%');
+                $qvalue = $db->quote(preg_replace('/(^\^|\$$)/', ' ', $param[2]) . '%');
             } elseif ($param[0] == 'tags') {
                 $param[1] = ($param[1] == '!=' ? 'NOT ' : '') . 'LIKE';
-                $qvalue = $this->db->quote('% ' . $param[2] . ' %');
+                $qvalue = $db->quote('% ' . $param[2] . ' %');
             } else {
-                $qvalue = $this->db->quote($param[2]);
+                $qvalue = $db->quote($param[2]);
             }
 
             $sql_where .= sprintf(
                 ' AND %s %s %s',
-                $this->db->quote_identifier($param[0]),
+                $db->quote_identifier($param[0]),
                 $param[1],
                 $qvalue
             );
