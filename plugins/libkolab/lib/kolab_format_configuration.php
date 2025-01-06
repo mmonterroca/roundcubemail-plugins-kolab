@@ -262,7 +262,7 @@ class kolab_format_configuration extends kolab_format
     {
         $words = [];
 
-        foreach ((array)$this->data['members'] as $url) {
+        foreach (($this->data['members'] ?? []) as $url) {
             $member = kolab_storage_config::parse_member_url($url);
 
             if (empty($member)) {
