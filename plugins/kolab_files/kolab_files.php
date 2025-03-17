@@ -36,6 +36,9 @@ class kolab_files extends rcube_plugin
     {
         $this->rc = rcube::get_instance();
 
+        // we use libkolab::http_request() from libkolab with its configuration
+        $this->require_plugin('libkolab');
+
         if (isset($this->rc->oauth)) {
             $this->rc->oauth->is_token_valid();
 
@@ -66,9 +69,6 @@ class kolab_files extends rcube_plugin
         $this->register_action('share', [$this, 'actions']);
         $this->register_action('reset', [$this, 'actions']);
         $this->register_action('autocomplete', [$this, 'autocomplete']);
-
-        // we use libkolab::http_request() from libkolab with its configuration
-        $this->require_plugin('libkolab');
 
         // Load UI from startup hook
         $this->add_hook('startup', [$this, 'startup']);
