@@ -403,7 +403,7 @@ class kolab_files_engine
      */
     public function folder_share_form($attrib)
     {
-        $folder = rcube_utils::get_input_value('_folder', rcube_utils::INPUT_GET, true);
+        $folder = rcube_utils::get_input_string('_folder', rcube_utils::INPUT_GET, true);
 
         $info = $this->get_share_info($folder);
 
@@ -1094,7 +1094,6 @@ class kolab_files_engine
         } catch (Exception $e) {
             rcube::raise_error($e, true, false);
         }
-
         return $token;
     }
 
@@ -1244,8 +1243,8 @@ class kolab_files_engine
         $this->folder_list_env();
 
         if ($this->rc->task == 'files') {
-            $this->rc->output->set_env('folder', rcube_utils::get_input_value('folder', rcube_utils::INPUT_GET));
-            $this->rc->output->set_env('collection', rcube_utils::get_input_value('collection', rcube_utils::INPUT_GET));
+            $this->rc->output->set_env('folder', rcube_utils::get_input_string('folder', rcube_utils::INPUT_GET));
+            $this->rc->output->set_env('collection', rcube_utils::get_input_string('collection', rcube_utils::INPUT_GET));
         }
 
         $caps = $this->capabilities();
@@ -1279,7 +1278,7 @@ class kolab_files_engine
     {
         $dont_override = (array)$this->rc->config->get('dont_override');
         $prefs = [];
-        $type  = rcube_utils::get_input_value('type', rcube_utils::INPUT_POST);
+        $type  = rcube_utils::get_input_string('type', rcube_utils::INPUT_POST);
         $opts  = [
             'kolab_files_sort_col'   => true,
             'kolab_files_sort_order' => true,
@@ -1367,10 +1366,10 @@ class kolab_files_engine
     protected function action_save_file()
     {
         //        $source = rcube_utils::get_input_value('source', rcube_utils::INPUT_POST);
-        $uid    = rcube_utils::get_input_value('uid', rcube_utils::INPUT_POST);
-        $dest   = rcube_utils::get_input_value('dest', rcube_utils::INPUT_POST);
-        $id     = rcube_utils::get_input_value('id', rcube_utils::INPUT_POST);
-        $name   = rcube_utils::get_input_value('name', rcube_utils::INPUT_POST);
+        $uid    = rcube_utils::get_input_string('uid', rcube_utils::INPUT_POST);
+        $dest   = rcube_utils::get_input_string('dest', rcube_utils::INPUT_POST);
+        $id     = rcube_utils::get_input_string('id', rcube_utils::INPUT_POST);
+        $name   = rcube_utils::get_input_string('name', rcube_utils::INPUT_POST);
 
         $temp_dir = unslashify($this->rc->config->get('temp_dir'));
         $message  = new rcube_message($uid);
@@ -1466,8 +1465,8 @@ class kolab_files_engine
     protected function action_attach_file()
     {
         $files       = rcube_utils::get_input_value('files', rcube_utils::INPUT_POST);
-        $uploadid    = rcube_utils::get_input_value('uploadid', rcube_utils::INPUT_POST);
-        $COMPOSE_ID  = rcube_utils::get_input_value('id', rcube_utils::INPUT_POST);
+        $uploadid    = rcube_utils::get_input_string('uploadid', rcube_utils::INPUT_POST);
+        $COMPOSE_ID  = rcube_utils::get_input_string('id', rcube_utils::INPUT_POST);
         $COMPOSE     = null;
         $errors      = [];
         $attachments = [];
@@ -1687,8 +1686,8 @@ class kolab_files_engine
      */
     protected function file_opener($viewer)
     {
-        $file    = rcube_utils::get_input_value('_file', rcube_utils::INPUT_GET);
-        $session = rcube_utils::get_input_value('_session', rcube_utils::INPUT_GET);
+        $file    = rcube_utils::get_input_string('_file', rcube_utils::INPUT_GET);
+        $session = rcube_utils::get_input_string('_session', rcube_utils::INPUT_GET);
 
         // get file info
         $token   = $this->get_api_token();
