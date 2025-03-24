@@ -39,21 +39,13 @@ class kolab_files extends rcube_plugin
         // we use libkolab::http_request() from libkolab with its configuration
         $this->require_plugin('libkolab');
 
-        if (isset($this->rc->oauth)) {
-            $this->rc->oauth->is_token_valid();
-
-            // This is excessive, but we have no good way of detecting when chwala no longer has a valid token,
-            // and we have to make sure kolab_files_engine::get_api_token triggers the chwala_authenticate hook,
-            // to update the credentials it uses to retrieve a new token.
-            $_SESSION['kolab_files_token'] = null;
-            if ($engine = $this->engine()) {
-                $this->rc->output->set_env('files_token', $engine->get_api_token());
-            }
-        }
-
-        // Register hooks
+        // Register hooks related to token refresh (must be before is_token_valid() below)
         $this->add_hook('refresh', [$this, 'refresh']);
         $this->add_hook('oauth_refresh_token', [$this, 'oauth_refresh_token']);
+
+        if (isset($this->rc->oauth)) {
+            $this->rc->oauth->is_token_valid();
+        }
 
         // Plugin actions for other tasks
         $this->register_action('plugin.kolab_files', [$this, 'actions']);

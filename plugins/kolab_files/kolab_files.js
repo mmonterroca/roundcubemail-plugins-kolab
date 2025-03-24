@@ -127,6 +127,9 @@ window.rcmail && window.files_api && rcmail.addEventListener('init', function() 
   }
 
   kolab_files_init();
+
+  rcmail.addEventListener('responsebeforerefresh', kolab_files_token_refresh);
+  rcmail.addEventListener('responsebeforekeep-alive', kolab_files_token_refresh);
 });
 
 
@@ -272,6 +275,28 @@ function kolab_files_token()
   // consider the token from parent window more reliable (fresher) than in framed window
   // it's because keep-alive is not requested in frames
   return rcmail.is_framed() && parent.rcmail.env.files_token ? parent.rcmail.env.files_token : rcmail.env.files_token;
+};
+
+// Event handler for refresh/keep-alive action that can bring a refreshed access token
+function kolab_files_token_refresh(data)
+{
+  var i, win, env = data && data.response ? data.response.env : {};
+
+  if (!env.files_token || rcmail.env.files_token == env.files_token) {
+    return;
+  }
+
+  file_api.set_env({ token: env.files_token });
+
+  // Propagate the change to all iframes
+  for (i = 0; i < window.frames.length; i++) {
+    win = window.frames[i];
+    try {
+      win.file_api.set_env({ token: env.files_token });
+    } catch (e) {
+      // ignore
+    }
+  }
 };
 
 function kolab_files_from_cloud_widget(elem)
