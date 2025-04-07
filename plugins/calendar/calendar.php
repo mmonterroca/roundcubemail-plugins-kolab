@@ -605,7 +605,7 @@ class calendar extends rcube_plugin
 
             // default calendar selection
             $field_id   = 'rcmfd_default_calendar';
-            $filter     = calendar_driver::FILTER_PERSONAL | calendar_driver::FILTER_ACTIVE | calendar_driver::FILTER_INSERTABLE;
+            $filter     = calendar_driver::FILTER_PERSONAL | calendar_driver::FILTER_INSERTABLE;
             $select_cal = new html_select(['name' => '_default_calendar', 'id' => $field_id, 'is_escaped' => true]);
 
             $default_calendar = null;
