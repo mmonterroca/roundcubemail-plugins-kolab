@@ -42,7 +42,6 @@ class kolab_activesync_ui
         $skin_path       = $this->plugin->local_skin_path() . '/';
         $this->skin_path = 'plugins/kolab_activesync/' . $skin_path;
 
-        $this->plugin->load_config();
         $this->force_subscriptions = $this->rc->config->get('activesync_force_subscriptions', []);
 
         $this->plugin->include_stylesheet($skin_path . 'config.css');
@@ -52,14 +51,14 @@ class kolab_activesync_ui
     {
         $attrib += ['id' => 'devices-list'];
 
-        $devices = $this->plugin->list_devices();
+        $devices = $this->plugin->engine->list_devices();
         $table   = new html_table();
 
         foreach ($devices as $id => $device) {
-            $name = $device['ALIAS'] ? $device['ALIAS'] : $id;
+            $name = $device['friendlyname'] ? $device['friendlyname'] : $id;
             $table->add_row(['id' => 'rcmrow' . $id]);
             $table->add(null, html::span('devicealias', rcube::Q($name))
-                . ' ' . html::span('devicetype secondary', rcube::Q($device['TYPE'])));
+                . ' ' . html::span('devicetype secondary', rcube::Q($device['devicetype'])));
         }
 
         $this->rc->output->add_gui_object('devicelist', $attrib['id']);
@@ -70,7 +69,6 @@ class kolab_activesync_ui
         return $table->show($attrib);
     }
 
-
     public function device_config_form($attrib = [])
     {
         $table = new html_table(['cols' => 2]);
@@ -78,17 +76,18 @@ class kolab_activesync_ui
         $field_id = 'config-device-alias';
         $input = new html_inputfield(['name' => 'devicealias', 'id' => $field_id, 'size' => 40]);
         $table->add('title', html::label($field_id, $this->plugin->gettext('devicealias')));
-        $table->add(null, $input->show($this->device['ALIAS'] ? $this->device['ALIAS'] : $this->device['_id']));
+        $table->add(null, $input->show(!empty($this->device['friendlyname']) ? $this->device['friendlyname'] : $this->device['deviceid']));
 
-        // read-only device information
-        $info = $this->plugin->device_info($this->device['ID']);
+        foreach (kolab_subscriptions::DEVICE_FIELDS as $key) {
+            if ($key == 'friendlyname') {
+                continue;
+            }
 
-        if (!empty($info)) {
-            foreach ($info as $key => $value) {
-                if ($value) {
-                    $table->add('title', html::label(null, rcube::Q($this->plugin->gettext($key))));
-                    $table->add(null, rcube::Q($value));
-                }
+            $value = $this->device[$key] ?? null;
+
+            if ($value) {
+                $table->add('title', html::label(null, rcube::Q($this->plugin->gettext($key))));
+                $table->add(null, rcube::Q($value));
             }
         }
 
@@ -98,7 +97,6 @@ class kolab_activesync_ui
 
         return $table->show($attrib);
     }
-
 
     private function is_protected($folder, $devicetype)
     {
@@ -116,46 +114,35 @@ class kolab_activesync_ui
         }
 
         // group folders by type (show only known types)
-        $folder_groups = ['mail' => [], 'contact' => [], 'event' => [], 'task' => [], 'note' => []];
-        $folder_types  = kolab_storage::folders_typedata();
         $use_fieldsets = rcube_utils::get_boolean($attrib['use-fieldsets'] ?? '');
-        $imei          = $this->device['_id'];
-        $subscribed    = [];
-
-        if ($imei) {
-            $folder_meta = $this->plugin->folder_meta();
-        }
-
-        $devicetype = strtolower($this->device['TYPE']);
+        $imei = $this->device['deviceid'];
+        $devicetype = strtolower($this->device['devicetype'] ?? 'unknown');
         $device_force_subscriptions = $this->force_subscriptions[$devicetype] ?? [];
-
-        foreach ($this->plugin->list_folders() as $folder) {
-            if (!empty($folder_types[$folder])) {
-                [$type, ] = explode('.', $folder_types[$folder]);
-            } else {
-                $type = 'mail';
-            }
-
-            if (array_key_exists($type, $folder_groups)) {
-                $folder_groups[$type][] = $folder;
-
-                if ($device_force_subscriptions && array_key_exists($folder, $device_force_subscriptions)) {
-                    $subscribed[$folder] = intval($device_force_subscriptions[$folder]);
-                } elseif (!empty($folder_meta[$folder]['FOLDER'][$imei]['S'])) {
-                    $subscribed[$folder] = intval($folder_meta[$folder]['FOLDER'][$imei]['S']);
-                }
-            }
-        }
-
-        // build block for every folder type
         $html = null;
-        foreach ($folder_groups as $type => $group) {
-            if (empty($group)) {
+
+        foreach (['mail', 'contact', 'event', 'task', 'note'] as $type) {
+            $subscriptions = $this->plugin->engine->list_subscriptions($imei, $type);
+            $folders = [];
+
+            foreach ($this->plugin->engine->list_folders($type) as $folder) {
+                $f = $folder[0];
+                $subscribed = 0;
+
+                if ($device_force_subscriptions && array_key_exists($f, $device_force_subscriptions)) {
+                    $subscribed = intval($device_force_subscriptions[$f]);
+                } elseif (!empty($subscriptions[$f])) {
+                    $subscribed = (int) $subscriptions[$f][0];
+                }
+
+                $folders[] = [$f, $folder[1], $subscribed];
+            }
+
+            if (empty($folders)) {
                 continue;
             }
 
             $attrib['type'] = $type;
-            $table = $this->folder_subscriptions_block($group, $attrib, $subscribed);
+            $table = $this->folder_subscriptions_block($folders, $attrib);
             $label = $this->plugin->gettext($type);
 
             if ($use_fieldsets) {
@@ -170,7 +157,7 @@ class kolab_activesync_ui
         return html::div($attrib, $html);
     }
 
-    public function folder_subscriptions_block($a_folders, $attrib, $subscribed)
+    private function folder_subscriptions_block($a_folders, $attrib)
     {
         $alarms = ($attrib['type'] == 'event' || $attrib['type'] == 'task');
 
@@ -202,9 +189,10 @@ class kolab_activesync_ui
 
         $names = [];
         foreach ($a_folders as $folder) {
-            $foldername = $origname = kolab_storage::object_prettyname($folder);
+            [$folder, $foldername, $subscribed] = $folder;
 
             // find folder prefix to truncate (the same code as in kolab_addressbook plugin)
+            $origname = $foldername;
             for ($i = count($names) - 1; $i >= 0; $i--) {
                 if (strpos($foldername, $names[$i] . ' &raquo; ') === 0) {
                     $length = strlen($names[$i] . ' &raquo; ');
@@ -216,10 +204,13 @@ class kolab_activesync_ui
             }
 
             $folder_id = 'rcmf' . rcube_utils::html_identifier($folder);
+            $folder_value = $attrib['type'] . '#' . $folder;
+
             $names[] = $origname;
             $classes = ['mailbox'];
 
-            if ($folder_class = $this->rc->folder_classname($folder)) {
+            $folder_class = $attrib['type'] == 'mail' ? $this->rc->folder_classname($folder) : '';
+            if ($folder_class) {
                 if ($this->rc->text_exists($folder_class)) {
                     $foldername = html::quote($this->rc->gettext($folder_class));
                 }
@@ -228,17 +219,17 @@ class kolab_activesync_ui
 
             $table->add_row();
 
-            $disabled = $this->is_protected($folder, $this->device['TYPE']);
+            $disabled = $this->is_protected($folder, $this->device['devicetype'] ?? 'unknown');
 
             $table->add('subscription checkbox-cell', $checkbox_sync->show(
-                !empty($subscribed[$folder]) ? $folder : null,
-                ['value' => $folder, 'id' => $folder_id, 'disabled' => $disabled]
+                $subscribed > 0 ? $folder_value : null,
+                ['value' => $folder_value, 'id' => $folder_id, 'disabled' => $disabled]
             ));
 
             if ($alarms) {
                 $table->add('alarm checkbox-cell', $checkbox_alarm->show(
-                    intval($subscribed[$folder] ?? 0) > 1 ? $folder : null,
-                    ['value' => $folder, 'id' => $folder_id . '_alarm', 'disabled' => $disabled]
+                    $subscribed > 1 ? $folder_value : null,
+                    ['value' => $folder_value, 'id' => $folder_id . '_alarm', 'disabled' => $disabled]
                 ));
             }
 
@@ -248,11 +239,19 @@ class kolab_activesync_ui
         return $table->show();
     }
 
-    public function folder_options_table($folder_name, $devices, $type)
+    /**
+     * HTML table with a list of Activesync devices and an option to
+     * subscribe/unsubscribe to a specified folder.
+     *
+     * @param string|kolab_storage_dav_folder $folder  Folder object or name
+     * @param array                           $devices Devices list
+     * @param string                          $type    Folder type
+     *
+     * @return string HTMML table
+     */
+    public function folder_options_table($folder, $devices, $type)
     {
-        $alarms      = $type == 'event' || $type == 'task';
-        $meta        = $this->plugin->folder_meta();
-        $folder_data = (array) (isset($meta[$folder_name]) ? $meta[$folder_name]['FOLDER'] : null);
+        $alarms = $type == 'event' || $type == 'task';
 
         $table = new html_table(['cellspacing' => 0, 'id' => 'folder-sync-options', 'class' => 'records-table']);
 
@@ -263,34 +262,37 @@ class kolab_activesync_ui
             $table->add_header(['class' => 'alarm'], $this->plugin->gettext('withalarms'));
         }
 
+        $folder_name = is_object($folder) ? $folder->href : $folder;
+        $subscriptions = $this->plugin->engine->folder_subscriptions($folder_name, $type);
+
         // table records
         foreach ($devices as $id => $device) {
-            $info     = $this->plugin->device_info($device['ID']);
-            $name     = $id;
-            $title    = '';
-            $checkbox = new html_checkbox(['name' => "_subscriptions[$id]", 'value' => 1,
-                'onchange' => 'return activesync_object.update_sync_data(this)']);
+            $name = $id;
+            $title = '';
 
-            if (!empty($info)) {
-                $_name = trim($info['friendlyname'] . ' ' . $info['os']);
-                $title = $info['useragent'];
+            $_name = trim(($device['friendlyname'] ?? '') . ' ' . ($device['os'] ?? ''));
+            $title = $device['useragent'] ?? '';
 
-                if ($_name) {
-                    $name .= " ($_name)";
-                }
+            if ($_name) {
+                $name .= " ($_name)";
             }
 
-            $disabled = $this->is_protected($folder_name, $device['TYPE']);
+            $disabled = $this->is_protected($folder_name, $device['devicetype'] ?? 'unknown');
+            $flag = $subscriptions[$id] ?? 0;
 
             $table->add_row();
             $table->add(['class' => 'device', 'title' => $title], $name);
-            $table->add('subscription checkbox-cell', $checkbox->show(!empty($folder_data[$id]['S']) ? 1 : 0, ['disabled' => $disabled]));
+
+            $checkbox = new html_checkbox(['name' => "_subscriptions[$id]", 'value' => 1,
+                'onchange' => 'return activesync_object.update_sync_data(this)']);
+
+            $table->add('subscription checkbox-cell', $checkbox->show($flag ? 1 : 0, ['disabled' => $disabled]));
 
             if ($alarms) {
                 $checkbox_alarm = new html_checkbox(['name' => "_alarms[$id]", 'value' => 1,
                     'onchange' => 'return activesync_object.update_sync_data(this)']);
 
-                $table->add('alarm checkbox-cell', $checkbox_alarm->show($folder_data[$id]['S'] > 1 ? 1 : 0, ['disabled' => $disabled]));
+                $table->add('alarm checkbox-cell', $checkbox_alarm->show($flag > 1 ? 1 : 0, ['disabled' => $disabled]));
             }
         }
 
@@ -302,8 +304,6 @@ class kolab_activesync_ui
      */
     public function init_message()
     {
-        $this->plugin->load_config();
-
         $this->rc->output->add_handlers([
                 'initmessage' => [$this, 'init_message_content'],
         ]);

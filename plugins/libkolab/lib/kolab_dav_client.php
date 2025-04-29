@@ -44,6 +44,7 @@ class kolab_dav_client
 
     protected $user;
     protected $password;
+    protected $path;
     protected $rc;
     protected $responseHeaders = [];
 
@@ -67,6 +68,7 @@ class kolab_dav_client
         }
 
         $this->url = $url;
+        $this->path = $parsedUrl['path'] ?? '';
     }
 
     /**
@@ -84,9 +86,7 @@ class kolab_dav_client
 
         $this->responseHeaders = [];
 
-        if ($path && ($rootPath = parse_url($this->url, PHP_URL_PATH)) && strpos($path, $rootPath) === 0) {
-            $path = substr($path, strlen($rootPath));
-        }
+        $path = $this->normalize_location($path);
 
         try {
             $request = $this->initRequest($this->url . $path, $method, $request_config);
@@ -144,8 +144,6 @@ class kolab_dav_client
             }
         }
 
-        $path = parse_url($this->url, PHP_URL_PATH);
-
         $body = '<?xml version="1.0" encoding="utf-8"?>'
             . '<d:propfind xmlns:d="DAV:">'
                 . '<d:prop>'
@@ -170,9 +168,7 @@ class kolab_dav_client
             }
         }
 
-        if ($path && strpos($principal_href, $path) === 0) {
-            $principal_href = substr($principal_href, strlen($path));
-        }
+        $principal_href = $this->normalize_location($principal_href);
 
         $body = '<?xml version="1.0" encoding="utf-8"?>'
             . '<d:propfind xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav">'
@@ -197,12 +193,7 @@ class kolab_dav_client
                 foreach ($prop->childNodes as $home) {
                     if ($home->firstChild && $home->firstChild->localName == 'href') {
                         $href = $home->firstChild->nodeValue;
-
-                        if ($path && strpos($href, $path) === 0) {
-                            $href = substr($href, strlen($path));
-                        }
-
-                        $homes[$home->localName] = $href;
+                        $homes[$home->localName] = $this->normalize_location($href);
                     }
                 }
             }
@@ -224,6 +215,16 @@ class kolab_dav_client
      */
     public function getHome($type)
     {
+        // FIXME: Can this be discovered?
+        if ($type == 'PRINCIPAL') {
+            $path = '/principals/user/';
+            if ($this->path) {
+                $path = '/' . trim($this->path, '/') . $path;
+            }
+
+            return $path;
+        }
+
         $options = [
             'VEVENT' => 'calendar-home-set',
             'VTODO' => 'calendar-home-set',
@@ -804,6 +805,26 @@ class kolab_dav_client
     }
 
     /**
+     * Normalize object location, by removing the path included the configured DAV server URI.
+     *
+     * @param string $href Location href
+     *
+     * @return string
+     */
+    public function normalize_location($href)
+    {
+        if (!strlen($href)) {
+            return $href;
+        }
+
+        if ($this->path && strpos($href, $this->path) === 0) {
+            $href = substr($href, strlen($this->path));
+        }
+
+        return $href;
+    }
+
+    /**
      * Set ACL on a DAV folder
      *
      * @param string $location Object location (relative to the user home)
@@ -959,12 +980,6 @@ class kolab_dav_client
     {
         if ($href = $element->getElementsByTagName('href')->item(0)) {
             $href = $href->nodeValue;
-            /*
-                        $path = parse_url($this->url, PHP_URL_PATH);
-                        if ($path && strpos($href, $path) === 0) {
-                            $href = substr($href, strlen($path));
-                        }
-            */
         }
 
         if ($color = $element->getElementsByTagName('calendar-color')->item(0)) {
@@ -1141,12 +1156,7 @@ class kolab_dav_client
         $uid = null;
         if ($href = $element->getElementsByTagName('href')->item(0)) {
             $href = $href->nodeValue;
-            /*
-                        $path = parse_url($this->url, PHP_URL_PATH);
-                        if ($path && strpos($href, $path) === 0) {
-                            $href = substr($href, strlen($path));
-                        }
-            */
+
             // Extract UID from the URL
             $href_parts = explode('/', $href);
             $uid = preg_replace('/\.[a-z]+$/', '', $href_parts[count($href_parts) - 1]);

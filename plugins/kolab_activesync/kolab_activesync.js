@@ -180,28 +180,36 @@ function kolab_activesync_config()
   {
     elem.name.match(/^_(subscriptions|alarms)\[(.+)\]$/);
 
-    var flag, type = RegExp.$1, device = RegExp.$2,
-        http_lock = rcmail.set_busy(true, 'kolab_activesync.savingdata');
+    var type = RegExp.$1,
+        device = RegExp.$2,
+        http_lock = rcmail.set_busy(true, 'kolab_activesync.savingdata'),
+        post = {
+          cmd: 'update',
+          id: device,
+          flag: 0,
+          folder: rcmail.env.activesync_folder || rcmail.env.folder,
+          type: rcmail.env.activesync_type
+        };
 
     // set subscription flag
     if (elem.checked) {
-      flag = type == 'alarms' ? 2 : 1;
+      post.flag = type == 'alarms' ? 2 : 1;
     }
     else {
-      flag = type == 'alarms' ? 1 : 0;
+      post.flag = type == 'alarms' ? 1 : 0;
     }
 
     // make sure subscription checkbox is checked if alarms is checked
-    if (flag == 2) {
+    if (post.flag == 2) {
       $('input[name="_subscriptions[' + device + ']"]').prop('checked', true);
     }
     // make sure alarms checkbox is unchecked if subscription is unchecked
-    else if (flag == 0) {
+    else if (post.flag == 0) {
       $('input[name="_alarms[' + device + ']"]').prop('checked', false);
     }
 
     // send the request
-    rcmail.http_post('plugin.activesync-json', {cmd: 'update', id: device, flag: flag, folder: rcmail.env.folder}, http_lock);
+    rcmail.http_post('plugin.activesync-json', post, http_lock);
   };
 };
 
