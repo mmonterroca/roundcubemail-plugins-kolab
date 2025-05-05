@@ -937,11 +937,9 @@ class kolab_dav_client
         $doc = new DOMDocument('1.0', 'UTF-8');
 
         if (stripos($xml, '<?xml') === 0) {
-            if (!$doc->loadXML($xml)) {
+            if (!$doc->loadXML($xml, LIBXML_NOBLANKS)) {
                 throw new Exception("Failed to parse XML");
             }
-
-            $doc->formatOutput = true;
         }
 
         return $doc;
