@@ -1,0 +1,7 @@
+<?php
+
+// Kolab Cockpit API location. Defaults to hostname from the HTTP request
+$config['kolab_api_url'] = null;
+
+// Enable logging Cockcpit API requests/responses (to logs/kolab.log)
+$config['kolab_api_debug'] = false;
