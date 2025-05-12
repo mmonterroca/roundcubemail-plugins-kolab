@@ -3,5 +3,9 @@
 // Kolab Cockpit API location. Defaults to hostname from the HTTP request
 $config['kolab_api_url'] = null;
 
-// Enable logging Cockcpit API requests/responses (to logs/kolab.log)
+// Enable logging of Cockpit API requests/responses (to logs/kolab.log)
 $config['kolab_api_debug'] = false;
+
+// List of allowed tasks in helpdesk mode. If empty there's no limits.
+// For example, to limit user to the Settings section only: ['settings'].
+$config['kolab_helpdesk_allowed_tasks'] = [];

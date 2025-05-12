@@ -51,11 +51,22 @@ This feature replaces text input field with a select element in the identity for
 The select will contain all email addresses available to the user (including delegated ones).
 
 
+5. Global Addressbook
+---------------------
+
+Enables access to the (per-account) global addressbook. Used for e.g. recipient autocompletion.
+
+
+6. Helpdesk mode (Login-as)
+---------------------------
+
+Enables ability to log in as another user. The action requires OAuth setup, and can be
+initiated from the Cockpit.
+
+
 Future scope
 ------------
 
 - The plugin might use the same API to find user name by email address, e.g. to display name
   instead of/additionally to an email address (uid) in the UI.
-- The plugin could provide a global addressbook (search could automatically include existing users)
-- The plugin could implement helpdesk mode ("Login as" feature).
 - Some API requests could be cached, e.g. we fetch delegators list or webmail config a lot.
