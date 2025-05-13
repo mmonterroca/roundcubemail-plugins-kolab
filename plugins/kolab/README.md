@@ -4,7 +4,7 @@ Kolab Groupware integration plugin
 This plugin implements some features of Kolab Groupware, especially those that require access to
 information via the Kolab Cockpit API.
 
-WARNING: This plugin does work with calendar/tasklist plugins if they are configured to use
+WARNING: This plugin does work with calendar/tasklist plugins that MUST be configured to use
 DAV drivers.
 
 
@@ -38,10 +38,10 @@ It replaces LDAP-based autocompletion for:
 Notes:
 - It requires APP_WITH_USER_SEARCH=true in Cockpit.
 - For "Files" user autocompletion (in document editing session) is done via Chwala, we can't easily intercept that.
-  So, we probably would do some changes to the kolab_files plugin to make it possible. Otherwise we'd need
+  So, we would need some changes to the kolab_files plugin to make it possible. Otherwise we'd need
   to put the same code in Chwala's `kolabfiles` driver.
 - Calendar/Task attendees and mail recipients are autocompleted via mail/autocomplete action as they
-  include contacts. We should not intercept it, but rather implement a global addressbook source.
+  include contacts. We could extend these to include users.
 
 
 4. Identity addresses
@@ -69,4 +69,4 @@ Future scope
 
 - The plugin might use the same API to find user name by email address, e.g. to display name
   instead of/additionally to an email address (uid) in the UI.
-- Some API requests could be cached, e.g. we fetch delegators list or webmail config a lot.
+- We could create user identities on first logon

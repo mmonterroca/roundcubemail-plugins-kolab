@@ -41,6 +41,7 @@ class kolab extends rcube_plugin
         spl_autoload_register([$this, 'autoloader']);
 
         $this->add_hook('startup', [$this, 'startupHook']);
+        $this->add_hook('login_after', [$this, 'loginAfterHook']);
 
         // Load features and let them do the whole work
         foreach ($this->features as $feature_class) {
@@ -70,9 +71,22 @@ class kolab extends rcube_plugin
     /**
      * Handler for 'startup' hook
      */
-    public function startupHook($p)
+    public function startupHook($args): array
     {
         // Read the plugin config, we try to not do this in init()
         $this->load_config();
+
+        return $args;
+    }
+
+    /**
+     * Handler for 'login_after' hook
+     */
+    public function loginAfterHook($args): array
+    {
+        // This is the best moment to clear the client cache
+        Kolab\Client::cacheClear();
+
+        return $args;
     }
 }

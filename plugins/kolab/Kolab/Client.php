@@ -7,11 +7,23 @@ namespace Kolab;
  */
 class Client
 {
+    protected static $cached_requests = [
+        'get:api/v4/config/webmail',
+        'get:api/v4/users/%d/delegators',
+    ];
+
     /**
      * Makes a HTTP request to the Cockpit API
      */
     private static function request($method, $path, $query = [], $post = [])
     {
+        // Get the response from cache
+        if ($cache_key = self::cacheKey($method, $path)) {
+            if ($response = self::cacheGet($cache_key)) {
+                return $response;
+            }
+        }
+
         $rcube = \rcube::get_instance();
 
         $base_uri = $rcube->config->get('kolab_api_url', 'https://' . $_SERVER['HTTP_HOST']);
@@ -87,6 +99,10 @@ class Client
 
                 if ($debug) {
                     $rcube->write_log('kolab', '[200] ' . json_encode($json));
+                }
+
+                if ($cache_key) {
+                    self::cacheSet($cache_key, $json);
                 }
 
                 return $json;
@@ -224,4 +240,70 @@ class Client
         return null;
     }
     */
+
+    /**
+     * Clear all cache entries
+     */
+    public static function cacheClear()
+    {
+        if ($cache = self::cacheInstance()) {
+            $cache->remove(null, true);
+        }
+    }
+
+    /**
+     * Get a value from the cache
+     */
+    protected static function cacheGet($key)
+    {
+        $cache = self::cacheInstance();
+        return $cache ? $cache->get($key) : null;
+    }
+
+    /**
+     * Store a value in the cache
+     */
+    protected static function cacheSet($key, $value)
+    {
+        if ($cache = self::cacheInstance()) {
+            $cache->set($key, $value);
+        }
+    }
+
+    /**
+     * Build a cache key for a request, if it's eligible for caching
+     */
+    protected static function cacheKey($method, $path): ?string
+    {
+        // TODO: Support caching for requests with POST/GET arguments
+
+        $key = strtolower($method) . ':' . $path;
+        foreach (self::$cached_requests as $req) {
+            if ($key == $req) {
+                return $key;
+            }
+
+            $scan = sscanf($key, $req);
+            if (count($scan) >= 1 && !empty($scan[0])) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get a cache object, if client cache is enabled
+     */
+    protected static function cacheInstance(): ?\rcube_cache
+    {
+        $rcube = \rcube::get_instance();
+
+        if ($type = $rcube->config->get('kolab_client_cache')) {
+            $ttl = $rcube->config->get('kolab_client_cache_ttl', '10d');
+            return $rcube->get_cache('kolab_client', $type, $ttl);
+        }
+
+        return null;
+    }
 }
