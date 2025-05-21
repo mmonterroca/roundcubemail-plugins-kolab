@@ -56,15 +56,37 @@ class Client
                     return false;
                 }
             ));
+        }
 
-            $stack->push(\GuzzleHttp\Middleware::mapRequest(
-                function (\GuzzleHttp\Psr7\Request $request) use ($rcube) {
-                    $token = isset($_SESSION['kolab_access_token']) ? $rcube->decrypt($_SESSION['kolab_access_token']) : '';
-                    if ($token) {
+        $stack->push(\GuzzleHttp\Middleware::mapRequest(
+            function (\GuzzleHttp\Psr7\Request $request) use ($rcube, $debug) {
+                if ($debug) {
+                    self::requestDebug($request);
+                }
+
+                if (!str_starts_with($request->getUri()->getPath(), '/api/auth/login')) {
+                    if (isset($_SESSION['kolab_access_token'])) {
+                        $token = $rcube->decrypt($_SESSION['kolab_access_token']);
                         return $request->withHeader('Authorization', 'Bearer ' . $token);
                     }
+                }
 
-                    return $request;
+                return $request;
+            }
+        ));
+
+        // Add response debug middleware
+        if ($debug) {
+            $stack->push(\GuzzleHttp\Middleware::mapResponse(
+                function (\Psr\Http\Message\ResponseInterface $response) use ($rcube) {
+                    $code = $response->getStatusCode();
+                    if ($code > 200) {
+                        $rcube->write_log('kolab', '[' . $code . '] ' . $response->getReasonPhrase());
+                    } else {
+                        $rcube->write_log('kolab', '[' . $code . '] ' . (string) $response->getBody());
+                    }
+
+                    return $response;
                 }
             ));
         }
@@ -79,14 +101,6 @@ class Client
         ]);
 
         try {
-            if ($debug) {
-                $log_request = $method . ': ' . $path;
-                if (!empty($query)) {
-                    $log_request .= '?' . http_build_query($query);
-                }
-                $rcube->write_log('kolab', $log_request);
-            }
-
             $request = [
                 'json' => $post,
                 'query' => $query,
@@ -97,19 +111,11 @@ class Client
             if ($response->getStatusCode() == 200) {
                 $json = json_decode((string) $response->getBody());
 
-                if ($debug) {
-                    $rcube->write_log('kolab', '[200] ' . json_encode($json));
-                }
-
                 if ($cache_key) {
                     self::cacheSet($cache_key, $json);
                 }
 
                 return $json;
-            } else {
-                if ($debug) {
-                    $rcube->write_log('kolab', '[' . $response->getStatusCode() . '] ' . $response->getReasonPhrase());
-                }
             }
         } catch (\Exception $e) {
             $rcube->raise_error($e, true, false);
@@ -131,6 +137,21 @@ class Client
             $_SESSION['kolab_access_token'] = $rcube->encrypt($response->access_token);
             $_SESSION['kolab_user_id'] = $response->id ?? null;
         }
+    }
+
+    /**
+     * Request debug logger
+     */
+    private static function requestDebug($request): void
+    {
+        $log_request = $request->getMethod() . ': ' . $request->getUri()->getPath();
+        $query = $request->getUri()->getQuery();
+
+        if (!empty($query)) {
+            $log_request .= '?' . $query;
+        }
+
+        \rcube::get_instance()->write_log('kolab', $log_request);
     }
 
     /**
@@ -202,6 +223,13 @@ class Client
     {
         if (empty($_SESSION['kolab_user_id'])) {
             self::refreshAccessToken();
+            /*
+            $response = self::request('GET', 'api/auth/info');
+
+            if ($response && isset($response->id)) {
+                $_SESSION['kolab_user_id'] = $response->id;
+            }
+            */
         }
 
         return $_SESSION['kolab_user_id'] ?? 0;
