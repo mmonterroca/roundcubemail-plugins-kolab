@@ -144,10 +144,10 @@ rcube_webmail.prototype.calendar_identity_init = function(type)
             if (rcmail.env.delegators[n].emails.indexOf(';' + v) > -1) {
                 return null;
             }
-            return v;
         }
+        return v;
     });
 
-    identity.emails = emails.join(';');
+    identity.emails = ';' + emails.join(';');
     this.env.original_identity = identity;
 };
