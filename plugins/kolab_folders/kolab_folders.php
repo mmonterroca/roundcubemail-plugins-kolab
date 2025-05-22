@@ -800,6 +800,12 @@ class kolab_folders extends rcube_plugin
      */
     public function render_folderlist($args)
     {
+        $this->load_config();
+
+        if (!$this->rc->config->get('kolab_folders_uid_resolving')) {
+            return $args;
+        }
+
         $storage  = $this->rc->get_storage();
         $ns_other = $storage->get_namespace('other');
         $is_fl    = $this->rc->plugins->is_processing('folders_list');
