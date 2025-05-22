@@ -148,6 +148,6 @@ rcube_webmail.prototype.calendar_identity_init = function(type)
         return v;
     });
 
-    identity.emails = ';' + emails.join(';');
+    identity.emails = emails.join(';');
     this.env.original_identity = identity;
 };

@@ -1292,7 +1292,7 @@ $("#rcmfd_new_category").keypress(function(event) {
                     $reply_sender = null;
 
                     foreach ($event['attendees'] as $i => $attendee) {
-                        if ($attendee['role'] == 'ORGANIZER') {
+                        if (($attendee['role'] ?? '') == 'ORGANIZER') {
                             $organizer = $attendee;
                         } elseif (!empty($attendee['email']) && in_array_nocase($attendee['email'], $emails)) {
                             $reply_sender = $attendee['email'];
@@ -2410,7 +2410,7 @@ $("#rcmfd_new_category").keypress(function(event) {
             $organizer = $owner = false;
 
             foreach ((array) $event['attendees'] as $i => $attendee) {
-                if ($attendee['role'] == 'ORGANIZER') {
+                if (($attendee['role'] ?? '') == 'ORGANIZER') {
                     $organizer = $i;
                 }
                 if (!empty($attendee['email']) && in_array(strtolower($attendee['email']), $emails)) {
