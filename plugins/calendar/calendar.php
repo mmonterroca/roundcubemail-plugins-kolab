@@ -3670,7 +3670,7 @@ $("#rcmfd_new_category").keypress(function(event) {
             $itip->set_sender_email($reply_sender);
 
             if ($itip->send_itip_message($event, 'REPLY', $organizer, 'itipsubject' . $status, 'itipmailbody' . $status)) {
-                $mailto = $organizer['name'] ? $organizer['name'] : $organizer['email'];
+                $mailto = !empty($organizer['name']) ? $organizer['name'] : $organizer['email'];
                 $msg    = $this->gettext(['name' => 'sentresponseto', 'vars' => ['mailto' => $mailto]]);
                 $this->rc->output->command('display_message', $msg, 'confirmation');
             } else {
