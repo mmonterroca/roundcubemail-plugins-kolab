@@ -8,7 +8,7 @@
     "authors": [
         {
             "name": "Aleksander Machniak",
-            "email": "machniak@apheleis-it.ch",
+            "email": "machniak@apheleia-it.ch",
             "role": "Lead"
         }
     ],
@@ -19,7 +19,7 @@
     },
      "extra": {
         "roundcube": {
-            "min-version": "1.6.0",
+            "min-version": "1.6.0"
         }
     }
 }
