@@ -107,8 +107,8 @@ class Client
             ];
 
             $response = $client->request($method, $path, $request);
-
-            if ($response->getStatusCode() == 200) {
+            $code = $response->getStatusCode();
+            if ($code == 200) {
                 $json = json_decode((string) $response->getBody());
 
                 if ($cache_key) {
@@ -116,6 +116,8 @@ class Client
                 }
 
                 return $json;
+            } else {
+                $rcube->raise_error("Request to $base_uri/$path failed [$code]: " . (string) $response->getBody());
             }
         } catch (\Exception $e) {
             $rcube->raise_error($e, true, false);
