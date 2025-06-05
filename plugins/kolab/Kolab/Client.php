@@ -117,7 +117,7 @@ class Client
 
                 return $json;
             } else {
-                $rcube->raise_error("Request to $base_uri/$path failed [$code]: " . (string) $response->getBody());
+                $rcube->raise_error("Request to $base_uri/$path failed [$code]: " . (string) $response->getBody(), true);
             }
         } catch (\Exception $e) {
             $rcube->raise_error($e, true, false);
