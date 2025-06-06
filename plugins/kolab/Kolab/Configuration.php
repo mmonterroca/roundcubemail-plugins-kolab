@@ -15,13 +15,23 @@ class Configuration extends Feature
         $this->plugin->add_hook('startup', [$this, 'startupHook']);
     }
 
-    /**
-     * Startup hook handler
-     */
-    public function startupHook($args): array
+    private function applyConfigurationOverlays($overlays)
     {
-        $config = Client::getMyConfig();
+        $overlaySettings = $this->rc->config->get('configuration-overlays');
+        if (!$overlaySettings) {
+            \rcube::raise_error("Can't find configuration overlay", true);
+            return;
+        }
+        foreach ($overlays as $overlay) {
+            if (!array_key_exists($overlay, $overlaySettings)) {
+                \rcube::raise_error("Can't find configuration overlay $overlay", true);
+            }
+            $this->applyConfiguration($overlaySettings[$overlay]);
+        }
+    }
 
+    private function applyConfiguration($config)
+    {
         foreach ($config as $key => $value) {
             $mode = null;
             if (preg_match('/^merge:/', $key)) {
@@ -30,6 +40,9 @@ class Configuration extends Feature
             }
 
             switch ($key) {
+                case 'kolab-configuration-overlays':
+                    $this->applyConfigurationOverlays($value);
+                    continue 2;
                 case 'plugins':
                     foreach ($value as $plugin) {
                         // Note that kolab_2fa plugin does not work when kolab_auth plugin is disabled,
@@ -57,14 +70,21 @@ class Configuration extends Feature
 
                     $this->rc->config->set($key, $value);
             }
+        }
+    }
 
-            switch ($key) {
-                case 'skin':
-                    if ($this->rc->output->type == 'html') {
-                        $this->rc->output->set_skin($value);
-                        $this->rc->output->set_env('skin', $value);
-                    }
-                    break;
+    /**
+     * Startup hook handler
+     */
+    public function startupHook($args): array
+    {
+        $config = Client::getMyConfig();
+        $this->applyConfiguration($config);
+
+        if ($skin = $config['skin'] ?? false) {
+            if ($this->rc->output->type == 'html') {
+                $this->rc->output->set_skin($skin);
+                $this->rc->output->set_env('skin', $skin);
             }
         }
 
