@@ -1158,6 +1158,7 @@ class kolab_dav_client
             // Extract UID from the URL
             $href_parts = explode('/', $href);
             $uid = preg_replace('/\.[a-z]+$/', '', $href_parts[count($href_parts) - 1]);
+            $uid = rawurldecode($uid);
         }
 
         if ($data = $element->getElementsByTagName('calendar-data')->item(0)) {
