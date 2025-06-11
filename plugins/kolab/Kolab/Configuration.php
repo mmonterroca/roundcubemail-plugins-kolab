@@ -15,22 +15,27 @@ class Configuration extends Feature
         $this->plugin->add_hook('startup', [$this, 'startupHook']);
     }
 
-    private function applyConfigurationOverlays($overlays)
+    /**
+     * Apply configuration overlay
+     */
+    private function applyConfigurationOverlays($overlays): void
     {
-        $overlaySettings = $this->rc->config->get('configuration-overlays');
-        if (!$overlaySettings) {
-            \rcube::raise_error("Can't find configuration overlay", true);
-            return;
-        }
+        $overlaySettings = (array) $this->rc->config->get('configuration-overlays');
+
         foreach ($overlays as $overlay) {
             if (!array_key_exists($overlay, $overlaySettings)) {
-                \rcube::raise_error("Can't find configuration overlay $overlay", true);
+                \rcube::raise_error("Can't find configuration overlay: $overlay", true);
+                continue;
             }
+
             $this->applyConfiguration($overlaySettings[$overlay]);
         }
     }
 
-    private function applyConfiguration($config)
+    /**
+     * Apply configuration
+     */
+    private function applyConfiguration($config): void
     {
         foreach ($config as $key => $value) {
             $mode = null;
@@ -59,6 +64,13 @@ class Configuration extends Feature
 
                     break;
 
+                case 'skin':
+                    if ($this->rc->output->type == 'html') {
+                        $this->rc->output->set_skin($value);
+                        $this->rc->output->set_env('skin', $value);
+                    }
+                    break;
+
                 default:
                     if ($mode == 'merge') {
                         $orig_setting = $this->rc->config->get($key);
@@ -79,14 +91,8 @@ class Configuration extends Feature
     public function startupHook($args): array
     {
         $config = Client::getMyConfig();
-        $this->applyConfiguration($config);
 
-        if ($skin = $config['skin'] ?? false) {
-            if ($this->rc->output->type == 'html') {
-                $this->rc->output->set_skin($skin);
-                $this->rc->output->set_env('skin', $skin);
-            }
-        }
+        $this->applyConfiguration($config);
 
         return $args;
     }
