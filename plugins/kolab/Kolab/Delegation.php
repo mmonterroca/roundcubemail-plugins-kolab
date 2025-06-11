@@ -19,8 +19,6 @@ class Delegation extends Feature
             return;
         }
 
-        $this->plugin->require_plugin('libkolab');
-
         // Check-recent action
         $this->plugin->add_hook('check_recent', [$this, 'checkRecentHook']);
 
@@ -212,6 +210,8 @@ class Delegation extends Feature
      */
     public function readyHook($args)
     {
+        $this->plugin->require_plugin('libkolab');
+
         // Initialize handling of delegators' identities in event/task form
 
         if (
