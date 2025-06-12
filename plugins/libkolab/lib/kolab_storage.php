@@ -1673,7 +1673,7 @@ class kolab_storage
 
             $metadata = self::$imap->get_metadata($folder, $keys);
 
-            return $metadata[$folder];
+            return $metadata[$folder] ?? [];
         }
     }
 
