@@ -90,14 +90,14 @@ class kolab_subscriptions
                 $result = [];
             } elseif ($type == 'mail') {
                 $storage = $this->rc->get_storage();
-                $result = $storage->list_folders_subscribed();
+                $result = $storage->list_folders();
                 $result = array_map([$this, 'imap_folder_prop'], $result);
             } else {
                 $result = $this->dav->get_folders($type);
                 $result = array_map([$this, 'dav_folder_prop'], $result);
             }
         } else {
-            $result = kolab_storage::list_folders('', '*', $type, true);
+            $result = kolab_storage::list_folders('', '*', $type, false);
             $result = array_map([$this, 'imap_folder_prop'], $result);
         }
 
