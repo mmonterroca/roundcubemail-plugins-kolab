@@ -18,7 +18,7 @@ abstract class Feature
     public function __construct(\rcube_plugin $plugin)
     {
         $this->plugin = $plugin;
-        $this->rc = \rcmail::get_instance();
+        $this->rc = \rcube::get_instance();
     }
 
     /**

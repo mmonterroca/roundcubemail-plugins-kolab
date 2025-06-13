@@ -215,7 +215,7 @@ class Delegation extends Feature
         // Initialize handling of delegators' identities in event/task form
 
         if (
-            $this->rc->output->type == 'html'
+            $this->rc->output?->type == 'html'
             && ($this->rc->task == 'calendar' || $this->rc->task == 'tasks')
             && empty($_REQUEST['_framed'])
         ) {

@@ -130,8 +130,8 @@ class Client
     private static function refreshAccessToken()
     {
         $rcube = \rcube::get_instance();
-        $username = $_SESSION['username'];
-        $password = $rcube->decrypt($_SESSION['password']);
+        $username = $rcube->get_user_name();
+        $password = $rcube->get_user_password();
 
         $response = self::request('POST', 'api/auth/login', [], ['email' => $username, 'password' => $password]);
 
@@ -207,7 +207,9 @@ class Client
      */
     public static function getMyConfig(): array
     {
-        if (!empty($_SESSION['username'])) {
+        $rcube = \rcube::get_instance();
+
+        if ($rcube->get_user_name() && $rcube->get_user_password()) {
             $response = self::request('GET', 'api/v4/config/webmail');
 
             if ($response) {

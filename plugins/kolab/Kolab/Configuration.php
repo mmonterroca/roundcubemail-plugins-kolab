@@ -13,6 +13,7 @@ class Configuration extends Feature
     public function init()
     {
         $this->plugin->add_hook('startup', [$this, 'startupHook']);
+        $this->plugin->add_hook('ready', [$this, 'readyHook']);
     }
 
     /**
@@ -90,9 +91,24 @@ class Configuration extends Feature
      */
     public function startupHook($args): array
     {
-        $config = Client::getMyConfig();
+        // For Kolab Syncroton we have to use the 'ready' hook.
+        if ($args['task'] != 'syncroton') {
+            $this->applyConfiguration(Client::getMyConfig());
+        }
 
-        $this->applyConfiguration($config);
+        return $args;
+    }
+
+    /**
+     * Ready hook handler
+     */
+    public function readyHook($args): array
+    {
+        // For Kolab Syncroton we have to use the 'ready' hook. In 'startup' hook
+        // user is not yet authenticated.
+        if ($args['task'] == 'syncroton') {
+            $this->applyConfiguration(Client::getMyConfig());
+        }
 
         return $args;
     }
