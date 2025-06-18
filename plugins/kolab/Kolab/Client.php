@@ -54,6 +54,9 @@ class Client
                     }
 
                     return false;
+                },
+                function (int $retries) {
+                    return 0; // no delay on retry
                 }
             ));
         }
