@@ -335,7 +335,7 @@ class Client
         $rcube = \rcube::get_instance();
 
         if ($type = $rcube->config->get('kolab_client_cache')) {
-            $ttl = $rcube->config->get('kolab_client_cache_ttl', '10d');
+            $ttl = $rcube->config->get('kolab_client_cache_ttl', '10m');
             return $rcube->get_cache('kolab_client', $type, $ttl);
         }
 
