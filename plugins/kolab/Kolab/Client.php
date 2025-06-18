@@ -136,7 +136,13 @@ class Client
         $username = $rcube->get_user_name();
         $password = $rcube->get_user_password();
 
-        $response = self::request('POST', 'api/auth/login', [], ['email' => $username, 'password' => $password]);
+        $post = [
+            'email' => $username,
+            'password' => $password,
+            'mode' => 'fast',
+        ];
+
+        $response = self::request('POST', 'api/auth/login', [], $post);
 
         if ($response && isset($response->access_token)) {
             $_SESSION['kolab_access_token'] = $rcube->encrypt($response->access_token);
