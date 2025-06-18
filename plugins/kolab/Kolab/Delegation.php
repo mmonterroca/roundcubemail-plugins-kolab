@@ -15,7 +15,7 @@ class Delegation extends Feature
      */
     public function init()
     {
-        if ($this->rc->task == 'login' || $this->rc->task == 'logout') {
+        if ($this->rc->task == 'login' || $this->rc->task == 'logout' || $this->rc->task == 'syncroton') {
             return;
         }
 
