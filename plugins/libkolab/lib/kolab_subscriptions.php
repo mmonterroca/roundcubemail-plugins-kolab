@@ -33,6 +33,7 @@ class kolab_subscriptions
     private $folders_list;
     private $folders_type;
     private $icache = [];
+    private $protected_folders = [];
 
     /**
      * Object constructor
@@ -42,6 +43,7 @@ class kolab_subscriptions
     public function __construct($dav_url = null)
     {
         $this->rc = rcube::get_instance();
+        $this->protected_folders = $this->rc->config->get('activesync_force_subscriptions', []);
 
         if ($dav_url) {
             $this->dav = new kolab_storage_dav($dav_url);
@@ -108,6 +110,36 @@ class kolab_subscriptions
     }
 
     /**
+     * Getter for folders subscription flag on protected folders
+     *
+     * @return string|false false if not set, otherwise the flag.
+     */
+    private function get_forced_flag($folder, $devicetype)
+    {
+        $forcedFolders = $this->protected_folders[strtolower($devicetype)] ?? [];
+
+        foreach ($forcedFolders as $idx => $flag) {
+            if (preg_match("|$idx|", $folder)) {
+                return $flag;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Check if a folder is protected by a forced subscription setting
+     *
+     * @param string $folder     Folder
+     * @param string $devicetype Device type
+     *
+     * @return bool True if protected
+     */
+    public function is_protected($folder, $devicetype)
+    {
+        return $this->get_forced_flag($folder, $devicetype) !== false;
+    }
+
+    /**
      * Get folder subscriptions
      *
      * @param string $deviceid Device IMEI identifier
@@ -123,10 +155,10 @@ class kolab_subscriptions
 
         $result = $this->get_subscriptions($deviceid, $type);
 
+        $devicetype = $this->imei_to_type($deviceid);
+        $folders = $this->list_folders($type);
         // Verify if subscribed folders still exist
         if (!empty($result)) {
-            $folders = $this->list_folders($type);
-
             foreach ($result as $idx => $flag) {
                 reset($folders);
                 foreach ($folders as $folder) {
@@ -146,6 +178,20 @@ class kolab_subscriptions
             if (!empty($update)) {
                 $data = array_map(function ($v) { return $v[0]; }, $result);
                 $this->update_subscriptions($deviceid, $type, $data);
+            }
+        }
+
+        // Insert existing folders that match the forced folders set, that aren't already in the result set
+        // TODO: Because of the regex support in protected_folders we end up doing a lot of comparisons (count(folders) * count(protected_folders)),
+        // and can't use a map instead.
+        foreach ($folders as $folder) {
+            $folderPath = $folder[0];
+            if (array_key_exists($folderPath, $result)) {
+                continue;
+            }
+            if (($flag = $this->get_forced_flag($folder[0], $devicetype)) !== false) {
+                $folder[0] = $flag;
+                $result[$folderPath] = $folder;
             }
         }
 
@@ -480,6 +526,29 @@ class kolab_subscriptions
         $result = $db->query("SELECT id FROM {$table} WHERE `owner_id` = ? AND `deviceid` = ?", $userid, $imei);
 
         return $this->icache["deviceid:{$userid}:{$imei}"] = $db->fetch_array($result)[0] ?? null;
+    }
+
+    /**
+     * Get syncroton device type from IMEI identifier
+     *
+     * @param string $imei IMEI identifier
+     *
+     * @return string|null Syncroton device identifier
+     */
+    private function imei_to_type($imei)
+    {
+        $userid = $this->rc->user->ID;
+
+        if (isset($this->icache["devicetype:{$userid}:{$imei}"])) {
+            return $this->icache["devicetype:{$userid}:{$imei}"];
+        }
+
+        $db = $this->rc->get_dbh();
+        $table = $db->table_name('syncroton_device');
+
+        $result = $db->query("SELECT devicetype FROM {$table} WHERE `owner_id` = ? AND `deviceid` = ?", $userid, $imei);
+
+        return $this->icache["devicetype:{$userid}:{$imei}"] = $db->fetch_array($result)[0] ?? null;
     }
 
     /**

@@ -29,7 +29,6 @@ class kolab_activesync_ui
 
     private $rc;
     private $plugin;
-    private $force_subscriptions = [];
     private $skin_path;
 
     public const SETUP_URL = 'https://kb.kolabenterprise.com/documentation/setting-up-an-activesync-client';
@@ -42,7 +41,6 @@ class kolab_activesync_ui
         $skin_path       = $this->plugin->local_skin_path() . '/';
         $this->skin_path = 'plugins/kolab_activesync/' . $skin_path;
 
-        $this->force_subscriptions = $this->rc->config->get('activesync_force_subscriptions', []);
 
         $this->plugin->include_stylesheet($skin_path . 'config.css');
     }
@@ -98,15 +96,6 @@ class kolab_activesync_ui
         return $table->show($attrib);
     }
 
-    private function is_protected($folder, $devicetype)
-    {
-        $devicetype = strtolower($devicetype);
-        if (array_key_exists($devicetype, $this->force_subscriptions)) {
-            return array_key_exists($folder, $this->force_subscriptions[$devicetype]);
-        }
-        return false;
-    }
-
     public function folder_subscriptions($attrib = [])
     {
         if (empty($attrib['id'])) {
@@ -116,8 +105,6 @@ class kolab_activesync_ui
         // group folders by type (show only known types)
         $use_fieldsets = rcube_utils::get_boolean($attrib['use-fieldsets'] ?? '');
         $imei = $this->device['deviceid'];
-        $devicetype = strtolower($this->device['devicetype'] ?? 'unknown');
-        $device_force_subscriptions = $this->force_subscriptions[$devicetype] ?? [];
         $html = null;
 
         foreach (['mail', 'contact', 'event', 'task', 'note'] as $type) {
@@ -128,9 +115,7 @@ class kolab_activesync_ui
                 $f = $folder[0];
                 $subscribed = 0;
 
-                if ($device_force_subscriptions && array_key_exists($f, $device_force_subscriptions)) {
-                    $subscribed = intval($device_force_subscriptions[$f]);
-                } elseif (!empty($subscriptions[$f])) {
+                if (!empty($subscriptions[$f])) {
                     $subscribed = (int) $subscriptions[$f][0];
                 }
 
@@ -219,7 +204,7 @@ class kolab_activesync_ui
 
             $table->add_row();
 
-            $disabled = $this->is_protected($folder, $this->device['devicetype'] ?? 'unknown');
+            $disabled = $this->plugin->engine->is_protected($folder, $this->device['devicetype'] ?? 'unknown');
 
             $table->add('subscription checkbox-cell', $checkbox_sync->show(
                 $subscribed > 0 ? $folder_value : null,
@@ -277,7 +262,7 @@ class kolab_activesync_ui
                 $name .= " ($_name)";
             }
 
-            $disabled = $this->is_protected($folder_name, $device['devicetype'] ?? 'unknown');
+            $disabled = $this->plugin->engine->is_protected($folder_name, $device['devicetype'] ?? 'unknown');
             $flag = $subscriptions[$id] ?? 0;
 
             $table->add_row();
