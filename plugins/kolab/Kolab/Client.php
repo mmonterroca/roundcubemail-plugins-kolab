@@ -107,6 +107,9 @@ class Client
             $request = [
                 'json' => $post,
                 'query' => $query,
+                'headers' => [
+                    'X-Client-IP', \rcube_utils::remote_addr(),
+                ],
             ];
 
             $response = $client->request($method, $path, $request);
