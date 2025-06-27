@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit backupGlobals="false"
-         backupStaticAttributes="false"
          bootstrap="tests/bootstrap.php"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         failOnWarning="true"
          colors="true">
     <testsuites>
         <testsuite name="libcalendaring"><directory suffix="Test.php">plugins/libcalendaring/tests</directory></testsuite>
