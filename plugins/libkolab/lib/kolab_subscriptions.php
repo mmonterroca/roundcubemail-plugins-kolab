@@ -119,7 +119,7 @@ class kolab_subscriptions
         $forcedFolders = $this->protected_folders[strtolower($devicetype)] ?? [];
 
         foreach ($forcedFolders as $idx => $flag) {
-            if (preg_match("|$idx|", $folder)) {
+            if (preg_match("|^{$idx}\$|", $folder)) {
                 return $flag;
             }
         }
