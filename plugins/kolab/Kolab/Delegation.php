@@ -108,7 +108,6 @@ class Delegation extends Feature
     {
         // This is a place where we detect delegate context.
         // So we can handle event invitations on behalf of a delegator
-        // @TODO: should we do this only in delegators' folders?
 
         /** @var \rcube_message $msg */
         $msg = $args['object'];
@@ -121,13 +120,15 @@ class Delegation extends Feature
         // Match delegators' addresses with the recipient address.
         // Roundcube sends invitations to every attendee separately,
         // but maybe there's a software which sends with CC header or many addresses in To:
+        // TODO: We should probably do this only in delegators' folders
 
         $emails = \rcube_mime::decode_address_list($msg->get_header('to'), null, false, null, true);
+        $delegators = $this->getDelegators();
 
         foreach ($emails as $email) {
-            foreach ($this->getDelegators() as $email => $delegator) {
+            foreach ($delegators as $delegator_email => $delegator) {
                 if (in_array($email, $delegator['emails'])) {
-                    $this->rc->output->set_env('delegator_context', $email);
+                    $this->rc->output->set_env('delegator_context', $delegator_email);
                     $this->plugin->include_script('js/delegation.js');
                     break;
                 }
