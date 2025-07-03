@@ -188,7 +188,7 @@ class kolab_activesync_ui
                 }
             }
 
-            $folder_id = 'rcmf' . rcube_utils::html_identifier($folder);
+            $folder_id = 'rcmf' . rcube_utils::html_identifier($attrib['type'] . '#' . $folder);
             $folder_value = $attrib['type'] . '#' . $folder;
 
             $names[] = $origname;
