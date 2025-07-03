@@ -31,7 +31,8 @@ class kolab_activesync_ui
     private $plugin;
     private $skin_path;
 
-    public const SETUP_URL = 'https://kb.kolabenterprise.com/documentation/setting-up-an-activesync-client';
+    public const SETUP_URL = 'https://kb.kolab.org/documentation/setting-up-an-activesync-client';
+    public const RESET_URL = 'https://kb.kolab.org/documentation/reset-an-activesync-client';
 
 
     public function __construct($plugin)
@@ -54,6 +55,10 @@ class kolab_activesync_ui
 
         foreach ($devices as $id => $device) {
             $name = $device['friendlyname'] ? $device['friendlyname'] : $id;
+            if ($device['is_broken']) {
+                // TODO use an icon instead. Perhaps add some css styling.
+                $name = "$name !";
+            }
             $table->add_row(['id' => 'rcmrow' . $id]);
             $table->add(null, html::span('devicealias', rcube::Q($name))
                 . ' ' . html::span('devicetype secondary', rcube::Q($device['devicetype'])));
@@ -80,6 +85,9 @@ class kolab_activesync_ui
             if ($key == 'friendlyname') {
                 continue;
             }
+            if ($key == 'is_broken') {
+                continue;
+            }
 
             $value = $this->device[$key] ?? null;
 
@@ -100,6 +108,13 @@ class kolab_activesync_ui
     {
         if (empty($attrib['id'])) {
             $attrib['id'] = 'foldersubscriptions';
+        }
+
+        if ($this->device['is_broken']) {
+            $url  = $this->rc->config->get('activesync_reset_url', self::RESET_URL);
+            $vars = ['url' => $url];
+            $msg  = $this->plugin->gettext(['name' => 'brokendevice', 'vars' => $vars]);
+            return html::div('boxwarning', $msg);
         }
 
         // group folders by type (show only known types)

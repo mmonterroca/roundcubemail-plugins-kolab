@@ -23,7 +23,7 @@
 
 class kolab_subscriptions
 {
-    public const DEVICE_FIELDS = ['devicetype', 'acsversion', 'useragent', 'friendlyname', 'os', 'oslanguage', 'phonenumber'];
+    public const DEVICE_FIELDS = ['devicetype', 'acsversion', 'useragent', 'friendlyname', 'os', 'oslanguage', 'phonenumber', 'is_broken'];
 
     /** @var ?kolab_storage_dav DAV storage handler */
     private $dav = null;
