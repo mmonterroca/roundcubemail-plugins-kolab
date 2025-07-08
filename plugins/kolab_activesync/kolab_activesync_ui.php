@@ -229,7 +229,7 @@ class kolab_activesync_ui
             if ($alarms) {
                 $table->add('alarm checkbox-cell', $checkbox_alarm->show(
                     $subscribed > 1 ? $folder_value : null,
-                    ['value' => $folder_value, 'id' => $folder_id . '_alarm', 'disabled' => $disabled]
+                    ['value' => $folder_value, 'id' => $folder_id . '_alarm']
                 ));
             }
 
@@ -292,7 +292,7 @@ class kolab_activesync_ui
                 $checkbox_alarm = new html_checkbox(['name' => "_alarms[$id]", 'value' => 1,
                     'onchange' => 'return activesync_object.update_sync_data(this)']);
 
-                $table->add('alarm checkbox-cell', $checkbox_alarm->show($flag > 1 ? 1 : 0, ['disabled' => $disabled]));
+                $table->add('alarm checkbox-cell', $checkbox_alarm->show($flag > 1 ? 1 : 0));
             }
         }
 
