@@ -72,6 +72,10 @@ class Configuration extends Feature
                     }
                     break;
 
+                case 'debug':
+                    $this->setDebug($value);
+                    break;
+
                 default:
                     if ($mode == 'merge') {
                         $orig_setting = $this->rc->config->get($key);
@@ -83,6 +87,51 @@ class Configuration extends Feature
 
                     $this->rc->config->set($key, $value);
             }
+        }
+    }
+
+    /**
+     * Enable debug logging for the current user
+     */
+    private function setDebug($mode = ''): void
+    {
+        if (!$mode) {
+            return;
+        }
+
+        if (defined('KOLAB_SYNC_START') && !str_contains($mode, 'syncroton')) {
+            return;
+        }
+
+        if (defined('RCMAIL_VERSION') && !str_contains($mode, 'roundcube')) {
+            return;
+        }
+
+        if (defined('FILE_API_START') && !str_contains($mode, 'chwala')) {
+            return;
+        }
+
+        $opts = [
+            'activesync_debug',
+            'dav_debug',
+            'imap_debug',
+            'kolab_debug',
+            'ldap_debug',
+            'oauth_debug',
+            'redis_debug',
+            'smtp_debug',
+            'sql_debug',
+            'performance_stats',
+        ];
+
+        foreach ($opts as $key) {
+            $this->rc->config->set($key, true);
+        }
+
+        // SQL debug need to be set directly on DB object. Setting config variable will not work here
+        // because the object is already initialized/configured
+        if ($db = $this->rc->get_dbh()) {
+            $db->set_debug(true);
         }
     }
 
