@@ -104,8 +104,7 @@ class Helpdesk extends Feature
                 $script = <<<END
                     \$('a').filter(function() {
                         var ev = \$(this).attr('onclick');
-                        return ev && ev.match(/'switch-task','([a-z]+)'/)
-                            && \$.inArray(RegExp.\$1, {$json}) < 0;
+                        return ev && ev.match(/'switch-task','([a-z]+)'/) && !{$json}.includes(RegExp.\$1);
                     }).remove();
                     END;
 
