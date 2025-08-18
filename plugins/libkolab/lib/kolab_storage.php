@@ -1697,7 +1697,13 @@ class kolab_storage
         }
 
         if ($name_attr === null) {
-            $name_attr = (array) ($rcube->config->get('kolab_users_name_field', $rcube->config->get('kolab_auth_name')) ?: 'name');
+            $name_attr = $rcube->config->get('kolab_users_name_field', $rcube->config->get('kolab_auth_name'));
+
+            if ($name_attr === false) {
+                return null;
+            }
+
+            $name_attr = (array) ($name_attr ?: 'name');
         }
 
         $token = $folder_id;

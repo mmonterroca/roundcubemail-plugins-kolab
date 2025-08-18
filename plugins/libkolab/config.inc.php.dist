@@ -66,6 +66,7 @@ $config['kolab_users_search_attrib'] = ['cn','mail','alias'];
 
 // Which property of the LDAP user record to use as a display name.
 // Defaults to the 'kolab_auth_name' configuration option.
+// Note: Set it to false to disable UID to fullname resolution
 $config['kolab_users_name_field'] = null;
 
 // Type of cache for uid-to-user map. Supported: 'db', 'apc', 'memcache' and 'memcached'.
