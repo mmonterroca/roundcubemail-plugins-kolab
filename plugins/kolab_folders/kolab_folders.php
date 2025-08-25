@@ -234,7 +234,7 @@ class kolab_folders extends rcube_plugin
         $subtype = '';
         if (strlen($mbox)) {
             [$ctype, $subtype] = $this->get_folder_type($mbox);
-            if (isset($args['parent_name']) && strlen($args['parent_name']) && $subtype == 'default') {
+            if (isset($args['parent_name']) && strlen($args['parent_name'])) {
                 $subtype = ''; // there can be only one
             }
         }
