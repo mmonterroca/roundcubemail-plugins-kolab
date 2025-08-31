@@ -128,6 +128,13 @@ class Configuration extends Feature
             $this->rc->config->set($key, true);
         }
 
+        // We have to set activesync_debug mode directly on the logger, as the framework is already initialized
+        if (defined('KOLAB_SYNC_START')) {
+            if ($this->rc->logger) {
+                $this->rc->logger->mode = \kolab_sync_logger::DEBUG;
+            }
+        }
+
         // SQL debug need to be set directly on DB object. Setting config variable will not work here
         // because the object is already initialized/configured
         if ($db = $this->rc->get_dbh()) {
