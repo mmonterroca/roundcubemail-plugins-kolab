@@ -128,7 +128,7 @@ class Configuration extends Feature
             $this->rc->config->set($key, true);
         }
 
-        if (defined('KOLAB_SYNC_START')) {
+        if (class_exists('kolab_sync_logger')) {
             // We have to set activesync_debug mode directly on the logger, as the framework is already initialized
             if ($this->rc->logger) {
                 $this->rc->logger->mode = \kolab_sync_logger::DEBUG;
