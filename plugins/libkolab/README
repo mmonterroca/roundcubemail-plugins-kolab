@@ -1,17 +1,19 @@
-libkolab plugin to access to Kolab groupware data
-=================================================
+libkolab plugin with tools for Kolab Groupware
+==============================================
 
-The contained library classes establish a connection to the Kolab server
-and manage the access to the Kolab groupware objects stored in various
-IMAP folders. For reading and writing these objects, the PHP bindings of
-the libkolabxml library are used.
+This plugin provides tools for other plugins that make connection to
+Kolab Groupware server. It is for example common css styles and templates,
+including some HTML widgets/templates, cache abstractions, and various
+clients (e.g. DAV) and other shared code.
 
-This plugin also provides Elastic/Larry skin support for Kolab plugins.
+It also contains access abstraction to groupware objects stored in various
+IMAP folders that use special Kolab format (Kolab v3). For reading and writing these objects,
+the PHP bindings of the libkolabxml library are used.
 
 
 REQUIREMENTS
 ------------
-* libkolabxml PHP bindings
+* libkolabxml PHP bindings (for Kolab v3)
   - kolabformat.so loaded into PHP
   - kolabformat.php placed somewhere in the include_path
 * PEAR: HTTP/Request2
