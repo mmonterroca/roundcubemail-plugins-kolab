@@ -18,7 +18,7 @@
         "pear/net_smtp": "~1.7.1",
         "pear/net_ldap2": "~2.2.0",
         "pear/net_sieve": "~1.4.0",
-        "pear/http_request2": "~2.5.0",
+        "pear/http_request2": "~2.7.0",
         "roundcube/rtf-html-php": "~2.1",
         "sabre/vobject": "~4.5.1",
         "spomky-labs/otphp": "~10.0.3"

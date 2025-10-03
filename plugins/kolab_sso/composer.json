@@ -16,7 +16,7 @@
         "php": ">=7.2.0",
         "roundcube/plugin-installer": ">=0.1.3",
         "kolab/libkolab": ">=3.4.0",
-        "pear/http_request2": "~2.5.0",
+        "pear/http_request2": "~2.7.0",
         "firebase/php-jwt": "~6.4.0"
     }
 }
