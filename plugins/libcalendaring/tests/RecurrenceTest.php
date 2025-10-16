@@ -38,7 +38,7 @@ class RecurrenceTest extends PHPUnit\Framework\TestCase
     /**
      * Data for test_end()
      */
-    public function data_end()
+    public static function data_end()
     {
         return [
             // non-recurring
@@ -88,7 +88,7 @@ class RecurrenceTest extends PHPUnit\Framework\TestCase
     /**
      * Data for test_first_occurrence()
      */
-    public function data_first_occurrence()
+    public static function data_first_occurrence()
     {
         // TODO: BYYEARDAY, BYWEEKNO, BYSETPOS, WKST
 
