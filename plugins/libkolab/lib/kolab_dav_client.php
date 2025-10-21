@@ -1046,16 +1046,16 @@ class kolab_dav_client
 
                 if ($grant_element = $ace->getElementsByTagName('grant')->item(0)) {
                     foreach ($grant_element->childNodes as $privilege) {
-                        if (strpos($privilege->nodeName, ':privilege') !== false && $privilege->firstChild) {
-                            $grant[] = preg_replace('/^[^:]+:/', '', $privilege->firstChild->nodeName);
+                        if ($privilege->localName == 'privilege' && $privilege->firstChild) {
+                            $grant[] = $privilege->firstChild->localName;
                         }
                     }
                 }
 
                 if ($deny_element = $ace->getElementsByTagName('deny')->item(0)) {
                     foreach ($deny_element->childNodes as $privilege) {
-                        if (strpos($privilege->nodeName, ':privilege') !== false && $privilege->firstChild) {
-                            $deny[] = preg_replace('/^[^:]+:/', '', $privilege->firstChild->nodeName);
+                        if ($privilege->localName == 'privilege' && $privilege->firstChild) {
+                            $deny[] = $privilege->firstChild->localName;
                         }
                     }
                 }
@@ -1075,8 +1075,8 @@ class kolab_dav_client
             $rights = [];
 
             foreach ($set_element->childNodes as $privilege) {
-                if (strpos($privilege->nodeName, ':privilege') !== false && $privilege->firstChild) {
-                    $rights[] = preg_replace('/^[^:]+:/', '', $privilege->firstChild->nodeName);
+                if ($privilege->localName == 'privilege' && $privilege->firstChild) {
+                    $rights[] = $privilege->firstChild->localName;
                 }
             }
 
