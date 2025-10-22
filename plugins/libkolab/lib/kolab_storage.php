@@ -857,12 +857,17 @@ class kolab_storage
      * @param string $filter     Data type to list folders for (contact,event,task,journal,file,note,mail,configuration)
      * @param bool   $subscribed Enable to return subscribed folders only (null to use configured subscription mode)
      * @param array  $folderdata Will be filled with folder-types data
+     * @param bool   $abortOnError Abort on error
      *
      * @return array List of folders
      */
-    public static function list_folders($root = '', $mbox = '*', $filter = null, $subscribed = null, &$folderdata = [])
+    public static function list_folders($root = '', $mbox = '*', $filter = null, $subscribed = null, &$folderdata = [], $abortOnError = false)
     {
         if (!self::setup()) {
+            rcube::raise_error([
+                'code' => 900, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                'message' => "Failed to init"
+            ], true, $abortOnError);
             return [];
         }
 
@@ -879,6 +884,13 @@ class kolab_storage
                 $folders = self::_imap_list_folders($root, $mbox);
             }
 
+            if (self::$imap->get_error_code()) {
+                rcube::raise_error([
+                    'code' => 900, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                    'message' => "IMAP error: " . self::$imap->get_error_str()
+                ], true, $abortOnError);
+            }
+
             return $folders;
         }
         $prefix = $root . $mbox;
@@ -887,7 +899,11 @@ class kolab_storage
         // get folders types for all folders
         $folderdata = self::folders_typedata($prefix);
 
-        if (!is_array($folderdata)) {
+        if (!is_array($folderdata) || self::$imap->get_error_code()) {
+            rcube::raise_error([
+                'code' => 900, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                'message' => "IMAP error: " . self::$imap->get_error_str()
+            ], true, $abortOnError);
             return [];
         }
 
@@ -911,7 +927,11 @@ class kolab_storage
         }
 
         // In case of an error, return empty list (?)
-        if (!is_array($folders)) {
+        if (!is_array($folders) || self::$imap->get_error_code()) {
+            rcube::raise_error([
+                'code' => 900, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                'message' => "IMAP error: " . self::$imap->get_error_str()
+            ], true, $abortOnError);
             return [];
         }
 

@@ -93,13 +93,22 @@ class kolab_subscriptions
             } elseif ($type == 'mail') {
                 $storage = $this->rc->get_storage();
                 $result = $storage->list_folders();
+
+                if ($storage->get_error_code()) {
+                    rcube::raise_error([
+                        'code' => 500, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                        'message' => "IMAP error: " . $storage->get_error_str()
+                    ], true, true);
+                }
+
                 $result = array_map([$this, 'imap_folder_prop'], $result);
             } else {
                 $result = $this->dav->get_folders($type);
+                // FIXME error handling. There is no way to detect an error at the moment.
                 $result = array_map([$this, 'dav_folder_prop'], $result);
             }
         } else {
-            $result = kolab_storage::list_folders('', '*', $type, false);
+            $result = kolab_storage::list_folders('', '*', $type, false, [], true);
             $result = array_map([$this, 'imap_folder_prop'], $result);
         }
 
@@ -161,6 +170,15 @@ class kolab_subscriptions
 
         $devicetype = $this->imei_to_type($deviceid);
         $folders = $this->list_folders($type);
+
+        // Sanity check, we should always have at least inbox
+        if ($type == "mail" && empty($folders)) {
+            rcube::raise_error([
+                'code' => 500, 'type' => 'php', 'line' => __LINE__, 'file' => __FILE__,
+                'message' => "Empty mail folder list should not be possible."
+            ], true, true);
+        }
+
         // Verify if subscribed folders still exist
         if (!empty($result)) {
             foreach ($result as $idx => $flag) {
