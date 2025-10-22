@@ -123,6 +123,10 @@ class kolab_subscriptions
                 return $flag;
             }
         }
+        // INBOX should be enabled by default, unless explicitly overridden.
+        if (strtolower($folder) == "inbox") {
+            return 1;
+        }
         return false;
     }
 
