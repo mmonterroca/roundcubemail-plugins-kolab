@@ -108,7 +108,8 @@ class kolab_subscriptions
                 $result = array_map([$this, 'dav_folder_prop'], $result);
             }
         } else {
-            $result = kolab_storage::list_folders('', '*', $type, false, [], true);
+            $folderdata = [];
+            $result = kolab_storage::list_folders('', '*', $type, false, $folderdata, true);
             $result = array_map([$this, 'imap_folder_prop'], $result);
         }
 
