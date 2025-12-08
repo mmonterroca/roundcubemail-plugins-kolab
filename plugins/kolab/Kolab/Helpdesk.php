@@ -102,9 +102,16 @@ class Helpdesk extends Feature
             if (!empty($this->allowed_tasks)) {
                 $json = json_encode($this->allowed_tasks);
                 $script = <<<END
-                    \$('a').filter(function() {
-                        var ev = \$(this).attr('onclick');
-                        return ev && ev.match(/'switch-task','([a-z]+)'/) && !{$json}.includes(RegExp.\$1);
+                    \$('#taskmenu > a, #taskmenu .action-buttons > a').filter(function() {
+                        var task = 'notask', ev = \$(this).attr('onclick');
+                        if (ev && ev.match(/'switch-task','([a-z]+)'/)) {
+                            // built-in commands
+                            task = RegExp.\$1;
+                        } else if (ev && ev.match(/rcmail.command\('([a-z]+)'/)) {
+                            // plugin commands
+                            task = RegExp.\$1;
+                        }
+                        return !{$json}.includes(task);
                     }).remove();
                     END;
 

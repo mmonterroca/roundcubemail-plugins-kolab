@@ -25,6 +25,7 @@ class kolab extends rcube_plugin
 {
     private $features = [
         'Kolab\Addresses',
+        'Kolab\CockpitLink',
         'Kolab\Configuration',
         'Kolab\Contacts',
         'Kolab\Delegation',
@@ -75,6 +76,9 @@ class kolab extends rcube_plugin
     {
         // Read the plugin config, we try to not do this in init()
         $this->load_config();
+
+        // Load localization
+        $this->add_texts('localization/', false);
 
         return $args;
     }
