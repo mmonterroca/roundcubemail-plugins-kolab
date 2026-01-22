@@ -961,7 +961,7 @@ class kolab_dav_client
             $doc->formatOutput = true;
             $doc->preserveWhiteSpace = false;
 
-            if (!$doc->loadXML($body)) {
+            if (!$doc->loadXML($body, LIBXML_PARSEHUGE)) {
                 throw new Exception("Failed to parse XML");
             }
 
