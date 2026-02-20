@@ -1,0 +1,8 @@
+<?php
+
+// Backend type (kolab, webdav)
+$config['kolab_notes_driver'] = 'kolab';
+
+// WebDAV server location (required when kolab_notes_driver = webdav)
+// Example for Kolab v4 WebDAV: 'http://domain.tld/dav'
+$config['kolab_notes_webdav_server'] = 'http://localhost';

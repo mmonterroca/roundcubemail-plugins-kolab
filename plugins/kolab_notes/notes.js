@@ -518,6 +518,19 @@ function rcube_kolab_notes_ui(settings)
                 notebookslist.select(prop.newid);
             }
         }
+        else if (prop.listname != me.notebooks[prop.id].listname) {
+            var book = $.extend({}, me.notebooks[prop.id]);
+            book.name = prop.name;
+            book.listname = prop.listname;
+            book.editname = prop.editname || prop.name;
+
+            me.notebooks[prop.id] = book;
+
+            // update treelist item
+            var li = $(notebookslist.get_item(prop.id));
+            $('.listname', li).html(prop.listname);
+            notebookslist.update(prop.id, { id: book.id, html: li.html() });
+        }
     }
 
     /**

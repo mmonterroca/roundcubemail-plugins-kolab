@@ -26,7 +26,7 @@
 class kolab_activesync extends rcube_plugin
 {
     /** @var string Defines when the plugin is being used */
-    public $task = '(addressbook|calendar|settings|tasks)';
+    public $task = '(addressbook|calendar|notes|settings|tasks)';
 
     /** @var ?kolab_subscriptions Subscriptions storage */
     public $engine;

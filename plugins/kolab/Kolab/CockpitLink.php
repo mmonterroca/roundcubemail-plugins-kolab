@@ -20,7 +20,8 @@ class CockpitLink extends Feature
      */
     public function readyHook($args): array
     {
-        if ($this->rc->output->type !== 'html' || !empty($this->rc->output->env['framed'])) {
+        // Note: Under Syncroton output might not be set
+        if ($this->rc->output?->type !== 'html' || !empty($this->rc->output?->env['framed'])) {
             return $args;
         }
 

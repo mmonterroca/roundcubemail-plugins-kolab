@@ -5,10 +5,10 @@
  *
  * Adds simple notes management features to the web client
  *
- * @version @package_version@
  * @author Thomas Bruederli <bruederli@kolabsys.com>
+ * @author Aleksander Machniak <machniak@apheleia-it.ch>
  *
- * Copyright (C) 2014-2015, Kolab Systems AG <contact@kolabsys.com>
+ * Copyright (C) 2014-2025, Apheleia IT <contact@apheleia-it.ch>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Affero General Public License as
@@ -29,23 +29,17 @@ class kolab_notes extends rcube_plugin
     public $task = '?(?!login|logout).*';
     public $allowed_prefs = ['kolab_notes_sort_col'];
     public $rc;
+    public $driver;
 
     private $ui;
-    private $lists;
-    private $folders;
-    private $cache = [];
     private $message_notes = [];
     private $note;
-    private $bonnie_api = false;
-    private $search_more_results = false;
 
     /**
      * Required startup method of a Roundcube plugin
      */
     public function init()
     {
-        $this->require_plugin('libkolab');
-
         $this->rc = rcube::get_instance();
 
         // proceed initialization in startup hook
@@ -66,6 +60,13 @@ class kolab_notes extends rcube_plugin
 
         // load plugin configuration
         $this->load_config();
+
+        $driver = $this->rc->config->get('kolab_notes_driver') ?: 'kolab';
+        $driver_class = "{$driver}_notes_driver";
+
+        require_once __DIR__ . "/drivers/{$driver}/{$driver_class}.php";
+
+        $this->driver = new $driver_class($this);
 
         // load localizations
         $this->add_texts('localization/', $args['task'] == 'notes' && (!$args['action'] || $args['action'] == 'dialog-ui'));
@@ -121,12 +122,6 @@ class kolab_notes extends rcube_plugin
         if (!$this->rc->output->ajax_call && empty($this->rc->output->env['framed'])) {
             $this->load_ui();
         }
-
-        // get configuration for the Bonnie API
-        $this->bonnie_api = libkolab::get_bonnie_api();
-
-        // notes use fully encoded identifiers
-        kolab_storage::$encode_ids = true;
     }
 
     /**
@@ -148,249 +143,6 @@ class kolab_notes extends rcube_plugin
             $this->ui = new kolab_notes_ui($this);
             $this->ui->init();
         }
-    }
-
-    /**
-     * Read available calendars for the current user and store them internally
-     */
-    private function _read_lists($force = false)
-    {
-        // already read sources
-        if (isset($this->lists) && !$force) {
-            return $this->lists;
-        }
-
-        // get all folders that have type "task"
-        $folders = kolab_storage::sort_folders(kolab_storage::get_folders('note'));
-        $this->lists = $this->folders = [];
-
-        // find default folder
-        $default_index = 0;
-        foreach ($folders as $i => $folder) {
-            if ($folder->default) {
-                $default_index = $i;
-            }
-        }
-
-        // put default folder on top of the list
-        if ($default_index > 0) {
-            $default_folder = $folders[$default_index];
-            unset($folders[$default_index]);
-            array_unshift($folders, $default_folder);
-        }
-
-        foreach ($folders as $folder) {
-            $item = $this->folder_props($folder);
-            $this->lists[$item['id']] = $item;
-            $this->folders[$item['id']] = $folder;
-            $this->folders[$folder->name] = $folder;
-        }
-    }
-
-    /**
-     * Get a list of available folders from this source
-     */
-    public function get_lists(&$tree = null)
-    {
-        $this->_read_lists();
-
-        // attempt to create a default folder for this user
-        if (empty($this->lists)) {
-            $folder = ['name' => 'Notes', 'type' => 'note', 'default' => true, 'subscribed' => true];
-            if (kolab_storage::folder_update($folder)) {
-                $this->_read_lists(true);
-            }
-        }
-
-        $folders = [];
-        foreach ($this->lists as $id => $list) {
-            if (!empty($this->folders[$id])) {
-                $folders[] = $this->folders[$id];
-            }
-        }
-
-        // include virtual folders for a full folder tree
-        if (!is_null($tree)) {
-            $folders = kolab_storage::folder_hierarchy($folders, $tree);
-        }
-
-        $delim = $this->rc->get_storage()->get_hierarchy_delimiter();
-
-        $lists = [];
-        foreach ($folders as $folder) {
-            $list_id = $folder->id;
-            $imap_path = explode($delim, $folder->name);
-
-            // find parent
-            do {
-                array_pop($imap_path);
-                $parent_id = kolab_storage::folder_id(implode($delim, $imap_path));
-            } while (count($imap_path) > 1 && empty($this->folders[$parent_id]));
-
-            // restore "real" parent ID
-            if ($parent_id && empty($this->folders[$parent_id])) {
-                $parent_id = kolab_storage::folder_id($folder->get_parent());
-            }
-
-            $fullname = $folder->get_name();
-            $listname = $folder->get_foldername();
-
-            // special handling for virtual folders
-            if ($folder instanceof kolab_storage_folder_user) {
-                $lists[$list_id] = [
-                    'id'       => $list_id,
-                    'name'     => $fullname,
-                    'listname' => $listname,
-                    'title'    => $folder->get_title(),
-                    'virtual'  => true,
-                    'editable' => false,
-                    'rights'   => 'l',
-                    'group'    => 'other virtual',
-                    'class'    => 'user',
-                    'parent'   => $parent_id,
-                ];
-            } elseif ($folder instanceof kolab_storage_folder_virtual) {
-                $lists[$list_id] = [
-                    'id'       => $list_id,
-                    'name'     => $fullname,
-                    'listname' => $listname,
-                    'virtual'  => true,
-                    'editable' => false,
-                    'rights'   => 'l',
-                    'group'    => $folder->get_namespace(),
-                    'parent'   => $parent_id,
-                ];
-            } else {
-                if (!$this->lists[$list_id]) {
-                    $this->lists[$list_id] = $this->folder_props($folder);
-                    $this->folders[$list_id] = $folder;
-                }
-                $this->lists[$list_id]['parent'] = $parent_id;
-                $lists[$list_id] = $this->lists[$list_id];
-            }
-        }
-
-        return $lists;
-    }
-
-    /**
-     * Search for shared or otherwise not listed folders the user has access
-     *
-     * @param string $query  Search string
-     * @param string $source Section/source to search
-     *
-     * @return array List of notes folders
-     */
-    protected function search_lists($query, $source)
-    {
-        if (!kolab_storage::setup()) {
-            return [];
-        }
-
-        $this->search_more_results = false;
-        $this->lists = $this->folders = [];
-
-        // find unsubscribed IMAP folders that have "event" type
-        if ($source == 'folders') {
-            foreach ((array)kolab_storage::search_folders('note', $query, ['other']) as $folder) {
-                $this->folders[$folder->id] = $folder;
-                $this->lists[$folder->id] = $this->folder_props($folder);
-            }
-        }
-        // search other user's namespace via LDAP
-        elseif ($source == 'users') {
-            $limit = $this->rc->config->get('autocomplete_max', 15) * 2;  // we have slightly more space, so display twice the number
-            foreach (kolab_storage::search_users($query, 0, [], $limit * 10) as $user) {
-                $folders = [];
-                // search for note folders shared by this user
-                foreach (kolab_storage::list_user_folders($user, 'note', false) as $foldername) {
-                    $folders[] = new kolab_storage_folder($foldername, 'note');
-                }
-
-                $count = 0;
-                if (count($folders)) {
-                    $userfolder = new kolab_storage_folder_user($user['kolabtargetfolder'], '', $user);
-                    $this->folders[$userfolder->id] = $userfolder;
-                    $this->lists[$userfolder->id] = $this->folder_props($userfolder);
-
-                    foreach ($folders as $folder) {
-                        $this->folders[$folder->id] = $folder;
-                        $this->lists[$folder->id] = $this->folder_props($folder);
-                        $count++;
-                    }
-                }
-
-                if ($count >= $limit) {
-                    $this->search_more_results = true;
-                    break;
-                }
-            }
-
-        }
-
-        return $this->get_lists();
-    }
-
-    /**
-     * Derive list properties from the given kolab_storage_folder object
-     */
-    protected function folder_props($folder)
-    {
-        if ($folder->get_namespace() == 'personal') {
-            $norename = false;
-            $editable = true;
-            $rights = 'lrswikxtea';
-            $alarms = true;
-        } else {
-            $alarms = false;
-            $rights = 'lr';
-            $editable = false;
-            if (($myrights = $folder->get_myrights()) && !PEAR::isError($myrights)) {
-                $rights = $myrights;
-                if (strpos($rights, 't') !== false || strpos($rights, 'd') !== false) {
-                    $editable = strpos($rights, 'i');
-                }
-            }
-            $info = $folder->get_folder_info();
-            $norename = !$editable || $info['norename'] || $info['protected'];
-        }
-
-        $list_id = $folder->id;
-        return [
-            'id' => $list_id,
-            'name' => $folder->get_name(),
-            'listname' => $folder->get_foldername(),
-            'editname' => $folder->get_foldername(),
-            'editable' => $editable,
-            'rights'   => $rights,
-            'norename' => $norename,
-            'parentfolder' => $folder->get_parent(),
-            'subscribed' => (bool)$folder->is_subscribed(),
-            'default'  => $folder->default,
-            'group'    => $folder->default ? 'default' : $folder->get_namespace(),
-            'class'    => trim($folder->get_namespace() . ($folder->default ? ' default' : '')),
-        ];
-    }
-
-    /**
-     * Get the kolab_calendar instance for the given calendar ID
-     *
-     * @param string $id List identifier (encoded imap folder name)
-     *
-     * @return ?kolab_storage_folder Object nor null if list doesn't exist
-     */
-    public function get_folder($id)
-    {
-        // create list and folder instance if necesary
-        if (empty($this->lists[$id])) {
-            $folder = kolab_storage::get_folder(kolab_storage::id_decode($id));
-            if ($folder->type) {
-                $this->folders[$id] = $folder;
-                $this->lists[$id] = $this->folder_props($folder);
-            }
-        }
-
-        return $this->folders[$id] ?? null;
     }
 
     /*******  UI functions  ********/
@@ -416,13 +168,11 @@ class kolab_notes extends rcube_plugin
             $storage = $this->rc->get_storage();
             [$uid, $folder] = explode('-', $msgref, 2);
             if ($message = $storage->get_message_headers($msgref)) {
+                $message->folder = $folder;
                 $this->rc->output->set_env('kolab_notes_template', [
                     '_from_mail' => true,
                     'title' => $message->get('subject'),
-                    'links' => [kolab_storage_config::get_message_reference(
-                        kolab_storage_config::get_message_uri($message, $folder),
-                        'note'
-                    )],
+                    'links' => [$this->driver->get_message_reference($message)],
                 ]);
             }
         }
@@ -439,79 +189,21 @@ class kolab_notes extends rcube_plugin
         $search = rcube_utils::get_input_value('_q', rcube_utils::INPUT_GPC, true);
         $list   = rcube_utils::get_input_value('_list', rcube_utils::INPUT_GPC);
 
-        $data = $this->notes_data($this->list_notes($list, $search), $tags);
+        $data = $this->driver->list_notes($list, $search);
+        $tags = [];
+
+        foreach ($data as $i => $note) {
+            unset($data[$i]['description']);
+            $tags = array_merge($tags, $note['tags'] ?? []);
+            $this->_client_encode($data[$i]);
+        }
 
         $this->rc->output->command('plugin.data_ready', [
                 'list'   => $list,
                 'search' => $search,
                 'data'   => $data,
-                'tags'   => array_values($tags),
+                'tags'   => array_values(array_unique($tags)),
         ]);
-    }
-
-    /**
-     * Convert the given note records for delivery to the client
-     */
-    protected function notes_data($records, &$tags)
-    {
-        $config = kolab_storage_config::get_instance();
-        $tags   = $config->apply_tags($records);
-        $config->apply_links($records);
-
-        foreach ($records as $i => $rec) {
-            unset($records[$i]['description']);
-            $this->_client_encode($records[$i]);
-        }
-
-        return $records;
-    }
-
-    /**
-     * Read note records for the given list from the storage backend
-     */
-    protected function list_notes($list_id, $search = null)
-    {
-        $results = [];
-
-        // query Kolab storage
-        $query = [];
-
-        // full text search (only works with cache enabled)
-        if (strlen($search)) {
-            $words = array_filter(rcube_utils::normalize_string(mb_strtolower($search), true));
-            foreach ($words as $word) {
-                if (strlen($word) > 2) {  // only words > 3 chars are stored in DB
-                    $query[] = ['words', '~', $word];
-                }
-            }
-        }
-
-        $this->_read_lists();
-        if ($folder = $this->get_folder($list_id)) {
-            foreach ($folder->select($query, empty($query)) as $record) {
-                // post-filter search results
-                if (strlen($search)) {
-                    $matches = 0;
-                    $desc = $this->is_html($record) ? strip_tags($record['description']) : ($record['description'] ?? '');
-                    $contents = mb_strtolower($record['title'] . $desc);
-
-                    foreach ($words as $word) {
-                        if (mb_strpos($contents, $word) !== false) {
-                            $matches++;
-                        }
-                    }
-
-                    // skip records not matching all search words
-                    if ($matches < count($words)) {
-                        continue;
-                    }
-                }
-                $record['list'] = $list_id;
-                $results[] = $record;
-            }
-        }
-
-        return $results;
     }
 
     /**
@@ -519,7 +211,7 @@ class kolab_notes extends rcube_plugin
      */
     public function note_record()
     {
-        $data = $this->get_note([
+        $data = $this->driver->get_note([
             'uid'  => rcube_utils::get_input_value('_id', rcube_utils::INPUT_GPC),
             'list' => rcube_utils::get_input_value('_list', rcube_utils::INPUT_GPC),
         ]);
@@ -533,51 +225,6 @@ class kolab_notes extends rcube_plugin
     }
 
     /**
-     * Get the full note record identified by the given UID + Lolder identifier
-     */
-    public function get_note($note)
-    {
-        if (is_array($note)) {
-            $uid = $note['uid'] ?: $note['id'];
-            $list_id = $note['list'];
-        } else {
-            $uid = $note;
-        }
-
-        // deliver from in-memory cache
-        if (!empty($list_id) && !empty($this->cache["$list_id:$uid"])) {
-            return $this->cache["$list_id:$uid"];
-        }
-
-        $result = false;
-
-        $this->_read_lists();
-        if (!empty($list_id)) {
-            if ($folder = $this->get_folder($list_id)) {
-                $result = $folder->get_object($uid);
-            }
-        }
-        // iterate over all calendar folders and search for the event ID
-        else {
-            foreach ($this->folders as $list_id => $folder) {
-                if ($result = $folder->get_object($uid)) {
-                    $result['list'] = $list_id;
-                    break;
-                }
-            }
-        }
-
-        if ($result) {
-            // get note tags
-            $result['tags'] = $this->get_tags($result['uid']);
-            // get note links
-            $result['links'] = $this->get_links($result['uid']);
-        }
-
-        return $result;
-    }
-
-    /**
      * Helper method to encode the given note record for use in the client
      */
     private function _client_encode(&$note)
@@ -588,22 +235,22 @@ class kolab_notes extends rcube_plugin
             }
         }
 
-        foreach (['created','changed'] as $key) {
-            if (is_object($note[$key]) && $note[$key] instanceof DateTime) {
+        foreach (['created', 'changed'] as $key) {
+            if (!empty($note[$key]) && $note[$key] instanceof DateTime) {
                 $note[$key . '_'] = $note[$key]->format('U');
                 $note[$key] = $this->rc->format_date($note[$key]);
             }
         }
 
         // clean HTML contents
-        if (!empty($note['description']) && $this->is_html($note)) {
-            $note['html'] = $this->_wash_html($note['description']);
+        if ($this->is_html($note)) {
+            $note['html'] = $this->wash_html($note['description']);
         }
 
         // convert link URIs references into structs
         if (array_key_exists('links', $note)) {
             foreach ((array)$note['links'] as $i => $link) {
-                if (strpos($link, 'imap://') === 0 && ($msgref = kolab_storage_config::get_message_reference($link, 'note'))) {
+                if (strpos($link, 'imap://') === 0 && ($msgref = $this->driver->get_message_reference($link))) {
                     $note['links'][$i] = $msgref;
                 }
             }
@@ -624,8 +271,18 @@ class kolab_notes extends rcube_plugin
         switch ($action) {
             case 'new':
             case 'edit':
-                if ($success = $this->save_note($note)) {
-                    $refresh = $this->get_note($note);
+                $moved = true;
+                if (!empty($note['_fromlist'])) {
+                    $list_id = $note['list'];
+                    $note['list'] = $note['_fromlist'];
+                    unset($note['_fromlist']);
+                    $moved = $this->driver->move_note($note, $list_id);
+                    $note['list'] = $list_id;
+                }
+                if ($moved) {
+                    if ($success = $this->driver->save_note($note)) {
+                        $refresh = $this->driver->get_note($note);
+                    }
                 }
                 break;
 
@@ -633,8 +290,8 @@ class kolab_notes extends rcube_plugin
                 $uids = explode(',', $note['uid']);
                 foreach ($uids as $uid) {
                     $note['uid'] = $uid;
-                    if (!($success = $this->move_note($note, $note['to']))) {
-                        $refresh = $this->get_note($note);
+                    if (!($success = $this->driver->move_note($note, $note['to']))) {
+                        $refresh = $this->driver->get_note($note);
                         break;
                     }
                 }
@@ -644,15 +301,15 @@ class kolab_notes extends rcube_plugin
                 $uids = explode(',', $note['uid']);
                 foreach ($uids as $uid) {
                     $note['uid'] = $uid;
-                    if (!($success = $this->delete_note($note))) {
-                        $refresh = $this->get_note($note);
+                    if (!($success = $this->driver->delete_note($note))) {
+                        $refresh = $this->driver->get_note($note);
                         break;
                     }
                 }
                 break;
 
             case 'changelog':
-                $data = $this->get_changelog($note);
+                $data = $this->driver->get_changelog($note);
                 if (is_array($data) && !empty($data)) {
                     $rcmail = $this->rc;
                     $dtformat = $rcmail->config->get('date_format') . ' ' . $this->rc->config->get('time_format');
@@ -673,7 +330,7 @@ class kolab_notes extends rcube_plugin
 
             case 'diff':
                 $silent = true;
-                $data = $this->get_diff($note, $note['rev1'], $note['rev2']);
+                $data = $this->driver->get_diff($note, $note['rev1'], $note['rev2']);
                 if (is_array($data)) {
                     $this->rc->output->command('plugin.note_show_diff', $data);
                 } else {
@@ -682,7 +339,7 @@ class kolab_notes extends rcube_plugin
                 break;
 
             case 'show':
-                if ($rec = $this->get_revison($note, $note['rev'])) {
+                if ($rec = $this->driver->get_revison($note, $note['rev'])) {
                     $this->rc->output->command('plugin.note_show_revision', $this->_client_encode($rec));
                 } else {
                     $this->rc->output->command('display_message', $this->gettext('objectnotfound'), 'error');
@@ -691,8 +348,8 @@ class kolab_notes extends rcube_plugin
                 break;
 
             case 'restore':
-                if ($this->restore_revision($note, $note['rev'])) {
-                    $refresh = $this->get_note($note);
+                if ($this->driver->restore_revision($note, $note['rev'])) {
+                    $refresh = $this->driver->get_note($note);
                     $this->rc->output->command('display_message', $this->gettext(['name' => 'objectrestoresuccess', 'vars' => ['rev' => $note['rev']]]), 'confirmation');
                     $this->rc->output->command('plugin.close_history_dialog');
                 } else {
@@ -706,7 +363,10 @@ class kolab_notes extends rcube_plugin
         if ($success) {
             $this->rc->output->show_message('successfullysaved', 'confirmation');
         } elseif (!$silent) {
-            $this->rc->output->show_message('errorsaving', 'error');
+            $last_error = $this->driver->last_error();
+            $error_msg = $this->gettext('errorsaving') . (!empty($last_error) ? ': ' . $last_error : '');
+
+            $this->rc->output->show_message($error_msg, 'error');
         }
 
         // unlock client
@@ -718,129 +378,6 @@ class kolab_notes extends rcube_plugin
     }
 
     /**
-     * Update an note record with the given data
-     *
-     * @param array $note Hash array with note properties (id, list)
-     *
-     * @return bool True on success, False on error
-     */
-    private function save_note(&$note)
-    {
-        $this->_read_lists();
-
-        $list_id = $note['list'];
-        if (!$list_id || !($folder = $this->get_folder($list_id))) {
-            return false;
-        }
-
-        // moved from another folder
-        if (!empty($note['_fromlist']) && ($fromfolder = $this->get_folder($note['_fromlist']))) {
-            if (!$fromfolder->move($note['uid'], $folder->name)) {
-                return false;
-            }
-
-            unset($note['_fromlist']);
-        }
-
-        // load previous version of this record to merge
-        $old = null;
-        if (!empty($note['uid'])) {
-            $old = $folder->get_object($note['uid']);
-            if (!$old || PEAR::isError($old)) {
-                return false;
-            }
-
-            // merge existing properties if the update isn't complete
-            if (!isset($note['title']) || !isset($note['description'])) {
-                $note += $old;
-            }
-        }
-
-        // generate new note object from input
-        $object = $this->_write_preprocess($note, $old);
-
-        // email links and tags are handled separately
-        $links = $object['links'] ?? null;
-        $tags  = $object['tags'] ?? null;
-
-        unset($object['links']);
-        unset($object['tags']);
-
-        $saved = $folder->save($object, 'note', $note['uid']);
-
-        if (!$saved) {
-            rcube::raise_error(
-                [
-                'code' => 600, 'type' => 'php',
-                'file' => __FILE__, 'line' => __LINE__,
-                'message' => "Error saving note object to Kolab server"],
-                true,
-                false
-            );
-            $saved = false;
-        } else {
-            // save links in configuration.relation object
-            $this->save_links($object['uid'], $links);
-            // save tags in configuration.relation object
-            $this->save_tags($object['uid'], $tags);
-
-            $note         = $object;
-            $note['list'] = $list_id;
-            $note['tags'] = (array) $tags;
-
-            // cache this in memory for later read
-            $key = $list_id . ':' . $note['uid'];
-            $this->cache[$key] = $note;
-        }
-
-        return $saved;
-    }
-
-    /**
-     * Move the given note to another folder
-     */
-    public function move_note($note, $list_id)
-    {
-        $this->_read_lists();
-
-        $tofolder   = $this->get_folder($list_id);
-        $fromfolder = $this->get_folder($note['list']);
-
-        if ($fromfolder && $tofolder) {
-            return $fromfolder->move($note['uid'], $tofolder->name);
-        }
-
-        return false;
-    }
-
-    /**
-     * Remove a single note record from the backend
-     *
-     * @param array $note  Hash array with note properties (id, list)
-     * @param bool  $force Remove record irreversible (mark as deleted otherwise)
-     *
-     * @return bool True on success, False on error
-     */
-    public function delete_note($note, $force = true)
-    {
-        $this->_read_lists();
-
-        $list_id = $note['list'];
-        if (!$list_id || !($folder = $this->get_folder($list_id))) {
-            return false;
-        }
-
-        $status = $folder->delete($note['uid'], $force);
-
-        if ($status) {
-            $this->save_links($note['uid'], null);
-            $this->save_tags($note['uid'], null);
-        }
-
-        return $status;
-    }
-
-    /**
      * Render the template for printing with placeholders
      */
     public function print_note()
@@ -848,7 +385,7 @@ class kolab_notes extends rcube_plugin
         $uid  = rcube_utils::get_input_value('_uid', rcube_utils::INPUT_GET);
         $list = rcube_utils::get_input_value('_list', rcube_utils::INPUT_GET);
 
-        $this->note = $this->get_note(['uid' => $uid, 'list' => $list]);
+        $this->note = $this->driver->get_note(['uid' => $uid, 'list' => $list]);
 
         // encode for client use
         if (is_array($this->note)) {
@@ -888,193 +425,6 @@ class kolab_notes extends rcube_plugin
     }
 
     /**
-     * Provide a list of revisions for the given object
-     *
-     * @param array $note Hash array with note properties
-     *
-     * @return array|false List of changes, each as a hash array
-     */
-    public function get_changelog($note)
-    {
-        if (empty($this->bonnie_api)) {
-            return false;
-        }
-
-        [$uid, $mailbox, $msguid] = $this->_resolve_note_identity($note);
-
-        $result = $uid && $mailbox ? $this->bonnie_api->changelog('note', $uid, $mailbox, $msguid) : null;
-        if (is_array($result) && $result['uid'] == $uid) {
-            return $result['changes'];
-        }
-
-        return false;
-    }
-
-    /**
-     * Return full data of a specific revision of a note record
-     *
-     * @param mixed $note UID string or hash array with note properties
-     * @param mixed $rev Revision number
-     *
-     * @return array|false Note object as hash array
-     */
-    public function get_revison($note, $rev)
-    {
-        if (empty($this->bonnie_api)) {
-            return false;
-        }
-
-        [$uid, $mailbox, $msguid] = $this->_resolve_note_identity($note);
-
-        // call Bonnie API
-        $result = $this->bonnie_api->get('note', $uid, $rev, $mailbox, $msguid);
-        if (is_array($result) && $result['uid'] == $uid && !empty($result['xml'])) {
-            $format = kolab_format::factory('note');
-            $format->load($result['xml']);
-            $rec = $format->to_array();
-
-            if ($format->is_valid()) {
-                $rec['rev'] = $result['rev'];
-                return $rec;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Get a list of property changes beteen two revisions of a note object
-     *
-     * @param array $note Hash array with note properties
-     * @param mixed $rev1   Revision: "from"
-     * @param mixed $rev2   Revision: "to"
-     *
-     * @return array|false List of property changes, each as a hash array
-     */
-    public function get_diff($note, $rev1, $rev2)
-    {
-        if (empty($this->bonnie_api)) {
-            return false;
-        }
-
-        [$uid, $mailbox, $msguid] = $this->_resolve_note_identity($note);
-
-        // call Bonnie API
-        $result = $this->bonnie_api->diff('note', $uid, $rev1, $rev2, $mailbox, $msguid);
-        if (is_array($result) && $result['uid'] == $uid) {
-            $result['rev1'] = $rev1;
-            $result['rev2'] = $rev2;
-
-            // convert some properties, similar to self::_client_encode()
-            $keymap = [
-                'summary'  => 'title',
-                'lastmodified-date' => 'changed',
-            ];
-
-            // map kolab object properties to keys and values the client expects
-            array_walk($result['changes'], function (&$change, $i) use ($keymap) {
-                if (array_key_exists($change['property'], $keymap)) {
-                    $change['property'] = $keymap[$change['property']];
-                }
-
-                if ($change['property'] == 'created' || $change['property'] == 'changed') {
-                    if ($old_ = rcube_utils::anytodatetime($change['old'])) {
-                        $change['old_'] = $this->rc->format_date($old_);
-                    }
-                    if ($new_ = rcube_utils::anytodatetime($change['new'])) {
-                        $change['new_'] = $this->rc->format_date($new_);
-                    }
-                }
-
-                // compute a nice diff of note contents
-                if ($change['property'] == 'description') {
-                    $change['diff_'] = libkolab::html_diff($change['old'], $change['new']);
-                    if (!empty($change['diff_'])) {
-                        unset($change['old'], $change['new']);
-                        $change['diff_'] = preg_replace(['!^.*<body[^>]*>!Uims','!</body>.*$!Uims'], '', $change['diff_']);
-                        $change['diff_'] = preg_replace("!</(p|li|span)>\n!", '</\\1>', $change['diff_']);
-                    }
-                }
-            });
-
-            return $result;
-        }
-
-        return false;
-    }
-
-    /**
-     * Command the backend to restore a certain revision of a note.
-     * This shall replace the current object with an older version.
-     *
-     * @param array $note Hash array with note properties (id, list)
-     * @param mixed $rev  Revision number
-     *
-     * @return bool True on success, False on failure
-     */
-    public function restore_revision($note, $rev)
-    {
-        if (empty($this->bonnie_api)) {
-            return false;
-        }
-
-        [$uid, $mailbox, $msguid] = $this->_resolve_note_identity($note);
-
-        $folder = $this->get_folder($note['list']);
-        $success = false;
-
-        if ($folder && ($raw_msg = $this->bonnie_api->rawdata('note', $uid, $rev, $mailbox))) {
-            $imap = $this->rc->get_storage();
-
-            // insert $raw_msg as new message
-            if ($imap->save_message($folder->name, $raw_msg, null, false)) {
-                $success = true;
-
-                // delete old revision from imap and cache
-                $imap->delete_message($msguid, $folder->name);
-                $folder->cache->set($msguid, false);
-                $this->cache = [];
-            }
-        }
-
-        return $success;
-    }
-
-    /**
-     * Helper method to resolved the given note identifier into uid and mailbox
-     *
-     * @return array (uid,mailbox,msguid) tuple
-     */
-    private function _resolve_note_identity($note)
-    {
-        $mailbox = $msguid = null;
-
-        if (!is_array($note)) {
-            $note = $this->get_note($note);
-        }
-
-        if (is_array($note)) {
-            $uid = $note['uid'] ?: $note['id'];
-            $list = $note['list'];
-        } else {
-            return [null, $mailbox, $msguid];
-        }
-
-        if ($folder = $this->get_folder($list)) {
-            $mailbox = $folder->get_mailbox_id();
-
-            // get object from storage in order to get the real object uid an msguid
-            if ($rec = $folder->get_object($uid)) {
-                $msguid = $rec['_msguid'];
-                $uid = $rec['uid'];
-            }
-        }
-
-        return [$uid, $mailbox, $msguid];
-    }
-
-
-    /**
      * Handler for client requests to list (aka folder) actions
      */
     public function list_action()
@@ -1091,66 +441,49 @@ class kolab_notes extends rcube_plugin
         switch ($action) {
             case 'form-new':
             case 'form-edit':
-                $this->_read_lists();
-                $this->ui->list_editform($action, $this->lists[$list['id']], $this->folders[$list['id']]);
+                $this->ui->list_editform($action, $list['id']);
                 exit;
 
             case 'new':
-                $list['type'] = 'note';
                 $list['subscribed'] = true;
-                $folder = kolab_storage::folder_update($list);
 
-                if ($folder === false) {
-                    $save_error = $this->gettext(kolab_storage::$last_error);
-                } else {
-                    $success = true;
+                if ($success = $this->driver->list_create($list)) {
                     $update_cmd = 'plugin.update_list';
-                    $list['id'] = kolab_storage::folder_id($folder);
                     $list['_reload'] = true;
                 }
                 break;
 
             case 'edit':
-                $this->_read_lists();
-                $oldparent = $this->lists[$list['id']]['parentfolder'];
-                $newfolder = kolab_storage::folder_update($list);
+                $oldid = $list['id'];
+                $oldparent = $this->driver->list_get($list['id'])['parent'] ?? null;
 
-                if ($newfolder === false) {
-                    $save_error = $this->gettext(kolab_storage::$last_error);
-                } else {
-                    $success = true;
+                if ($success = $this->driver->list_update($list)) {
                     $update_cmd = 'plugin.update_list';
-                    $list['newid'] = kolab_storage::folder_id($newfolder);
                     $list['_reload'] = $list['parent'] != $oldparent;
 
-                    // compose the new display name
-                    $delim            = $this->rc->get_storage()->get_hierarchy_delimiter();
-                    $path_imap        = explode($delim, $newfolder);
-                    $list['name']     = kolab_storage::object_name($newfolder);
-                    $list['editname'] = rcube_charset::convert(array_pop($path_imap), 'UTF7-IMAP');
-                    $list['listname'] = $list['editname'];
+                    if ($oldid != $list['id']) {
+                        $list['newid'] = $list['id'];
+                        $list['id'] = $oldid;
+                    }
                 }
                 break;
 
             case 'delete':
-                $this->_read_lists();
-                $folder = $this->get_folder($list['id']);
-                if ($folder && kolab_storage::folder_delete($folder->name)) {
-                    $success = true;
+                if ($success = $this->driver->list_delete($list)) {
                     $update_cmd = 'plugin.destroy_list';
-                } else {
-                    $save_error = $this->gettext(kolab_storage::$last_error);
                 }
                 break;
 
             case 'search':
                 $this->load_ui();
+                $q = rcube_utils::get_input_value('q', rcube_utils::INPUT_GPC);
+                $source = rcube_utils::get_input_value('source', rcube_utils::INPUT_GPC);
                 $results = [];
-                foreach ((array)$this->search_lists(rcube_utils::get_input_value('q', rcube_utils::INPUT_GPC), rcube_utils::get_input_value('source', rcube_utils::INPUT_GPC)) as $id => $prop) {
+                foreach ((array)$this->driver->search_lists($q, $source) as $id => $prop) {
                     $editname = $prop['editname'];
                     unset($prop['editname']);  // force full name to be displayed
 
-                    // let the UI generate HTML and CSS representation for this calendar
+                    // let the UI generate HTML and CSS representation for this folder
                     $html = $this->ui->folder_list_item($id, $prop, $jsenv, true);
                     $prop += $jsenv[$id] ?? []; // @phpstan-ignore-line
                     $prop['editname'] = $editname;
@@ -1158,8 +491,8 @@ class kolab_notes extends rcube_plugin
 
                     $results[] = $prop;
                 }
-                // report more results available
-                if ($this->search_more_results) {
+
+                if ($this->driver->has_more) {
                     $this->rc->output->show_message('autocompletemore', 'notice');
                 }
 
@@ -1167,27 +500,7 @@ class kolab_notes extends rcube_plugin
                 return;
 
             case 'subscribe':
-                $success = false;
-                if ($list['id'] && ($folder = $this->get_folder($list['id']))) {
-                    if (isset($list['permanent'])) {
-                        $success |= $folder->subscribe(intval($list['permanent']));
-                    }
-                    if (isset($list['active'])) {
-                        $success |= $folder->activate(intval($list['active']));
-                    }
-
-                    // apply to child folders, too
-                    if ($list['recursive']) {
-                        foreach ((array)kolab_storage::list_folders($folder->name, '*', 'node') as $subfolder) {
-                            if (isset($list['permanent'])) {
-                                ($list['permanent'] ? kolab_storage::folder_subscribe($subfolder) : kolab_storage::folder_unsubscribe($subfolder));
-                            }
-                            if (isset($list['active'])) {
-                                ($list['active'] ? kolab_storage::folder_activate($subfolder) : kolab_storage::folder_deactivate($subfolder));
-                            }
-                        }
-                    }
-                }
+                $success = $this->driver->list_subscribe($list);
                 break;
         }
 
@@ -1200,7 +513,9 @@ class kolab_notes extends rcube_plugin
                 $this->rc->output->command($update_cmd, $list);
             }
         } else {
-            $error_msg = $this->gettext('errorsaving') . (!empty($save_error) ? ': ' . $save_error : '');
+            $last_error = $this->driver->last_error();
+            $error_msg = $this->gettext('errorsaving') . (!empty($last_error) ? ': ' . $last_error : '');
+
             $this->rc->output->show_message($error_msg, 'error');
         }
     }
@@ -1216,7 +531,7 @@ class kolab_notes extends rcube_plugin
             $list = $args['param']['notes_list'];
 
             foreach ($uids as $uid) {
-                if ($note = $this->get_note(['uid' => $uid, 'list' => $list])) {
+                if ($note = $this->driver->get_note(['uid' => $uid, 'list' => $list])) {
                     $data = $this->note2message($note);
                     $args['attachments'][] = [
                         'name'     => abbreviate_string($note['title'], 50, ''),
@@ -1243,7 +558,8 @@ class kolab_notes extends rcube_plugin
     public function mail_message_load($p)
     {
         if (empty($p['object']->headers->others['x-kolab-type'])) {
-            $this->message_notes = $this->get_message_notes($p['object']->headers, $p['object']->folder);
+            $p['object']->headers->folder = $p['object']->folder;
+            $this->message_notes = $this->driver->get_message_notes($p['object']->headers);
         }
     }
 
@@ -1274,7 +590,7 @@ class kolab_notes extends rcube_plugin
     /**
      * Determine whether the given note is HTML formatted
      */
-    private function is_html($note)
+    public static function is_html($note)
     {
         // check for opening and closing <html> or <body> tags
         return !empty($note['description'])
@@ -1320,117 +636,10 @@ class kolab_notes extends rcube_plugin
         return $message->getMessage();
     }
 
-    private function save_links($uid, $links)
-    {
-        $config = kolab_storage_config::get_instance();
-        return $config->save_object_links($uid, (array) $links);
-    }
-
-    /**
-     * Find messages assigned to specified note
-     */
-    private function get_links($uid)
-    {
-        $config = kolab_storage_config::get_instance();
-        return $config->get_object_links($uid);
-    }
-
-    /**
-     * Get note tags
-     */
-    private function get_tags($uid)
-    {
-        $config = kolab_storage_config::get_instance();
-        $tags   = $config->get_tags($uid);
-        $tags   = array_map(function ($v) { return $v['name']; }, $tags);
-
-        return $tags;
-    }
-
-    /**
-     * Find notes assigned to specified message
-     */
-    private function get_message_notes($message, $folder)
-    {
-        $config = kolab_storage_config::get_instance();
-        $result = $config->get_message_relations($message, $folder, 'note');
-
-        foreach ($result as $idx => $note) {
-            $result[$idx]['list'] = kolab_storage::folder_id($note['_mailbox']);
-        }
-
-        return $result;
-    }
-
-    /**
-     * Update note tags
-     */
-    private function save_tags($uid, $tags)
-    {
-        $config = kolab_storage_config::get_instance();
-        $config->save_tags($uid, $tags);
-    }
-
-    /**
-     * Process the given note data (submitted by the client) before saving it
-     */
-    private function _write_preprocess($note, $old = [])
-    {
-        $object = $note;
-
-        // TODO: handle attachments
-
-        // convert link references into simple URIs
-        if (array_key_exists('links', $note)) {
-            $object['links'] = array_map(function ($link) { return is_array($link) ? $link['uri'] : strval($link); }, $note['links']);
-        } else {
-            if ($old) {
-                $object['links'] = $old['links'] ?? null;
-            }
-        }
-
-        // clean up HTML content
-        $object['description'] = $this->_wash_html($note['description']);
-        $is_html = true;
-
-        // try to be smart and convert to plain-text if no real formatting is detected
-        if (preg_match('!<body><(?:p|pre)>(.*)</(?:p|pre)></body>!Uims', $object['description'], $m)) {
-            if (!preg_match('!<(a|b|i|strong|em|p|span|div|pre|li|img)(\s+[a-z]|>)!im', $m[1], $n)
-                || ($n[1] != 'img' && !strpos($m[1], '</' . $n[1] . '>'))
-            ) {
-                // $converter = new rcube_html2text($m[1], false, true, 0);
-                // $object['description'] = rtrim($converter->get_text());
-                $object['description'] = html_entity_decode(preg_replace('!<br(\s+/)>!', "\n", $m[1]));
-                $is_html = false;
-            }
-        }
-
-        // Add proper HTML header, otherwise Kontact renders it as plain text
-        if ($is_html) {
-            $object['description'] = '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN" "http://www.w3.org/TR/REC-html40/strict.dtd">' . "\n" .
-                str_replace('<head>', '<head><meta name="qrichtext" content="1" />', $object['description']);
-        }
-
-        // copy meta data (starting with _) from old object
-        foreach ((array)$old as $key => $val) {
-            if (!isset($object[$key]) && $key[0] == '_') {
-                $object[$key] = $val;
-            }
-        }
-
-        // make list of categories unique
-        if (!empty($object['tags'])) {
-            $object['tags'] = array_unique(array_filter($object['tags']));
-        }
-
-        unset($object['list'], $object['tempid'], $object['created'], $object['changed'], $object['created_'], $object['changed_']);
-        return $object;
-    }
-
     /**
      * Sanity checks/cleanups HTML content
      */
-    private function _wash_html($html)
+    public function wash_html($html)
     {
         // Add header with charset spec., washtml cannot work without that
         $html = '<html><head>'
@@ -1493,5 +702,4 @@ class kolab_notes extends rcube_plugin
 
         return $out;
     }
-
 }

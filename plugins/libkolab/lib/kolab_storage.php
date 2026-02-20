@@ -528,7 +528,7 @@ class kolab_storage
             $options = self::$imap->folder_info($oldfolder);
         }
 
-        if (!empty($options) && ($options['norename'] || $options['protected'])) {
+        if (!empty($options) && (!empty($options['norename']) || !empty($options['protected']))) {
         }
         // sanity checks (from steps/settings/save_folder.inc)
         elseif (!strlen($folder)) {
@@ -577,7 +577,7 @@ class kolab_storage
         }
         // create new folder
         else {
-            $result = self::folder_create($folder, $prop['type'], $prop['subscribed'], $prop['active']);
+            $result = self::folder_create($folder, $prop['type'], !empty($prop['subscribed']), !empty($prop['active']));
         }
 
         if ($result) {

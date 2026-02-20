@@ -2,7 +2,6 @@
 
 class kolab_notes_ui
 {
-    private $folder;
     private $rc;
     private $plugin;
     private $list;
@@ -39,8 +38,8 @@ class kolab_notes_ui
     }
 
     /**
-    * Register handler methods for the template engine
-    */
+     * Register handler methods for the template engine
+     */
     public function init_templates()
     {
         $this->plugin->register_handler('plugin.notebooks', [$this, 'folders']);
@@ -61,6 +60,8 @@ class kolab_notes_ui
         // load config options and user prefs relevant for the UI
         $settings = [
             'sort_col' => $this->rc->config->get('kolab_notes_sort_col', 'changed'),
+            'subscriptions' => $this->plugin->driver->subscriptions,
+
         ];
 
         if ($list = rcube_utils::get_input_value('_list', rcube_utils::INPUT_GPC)) {
@@ -87,7 +88,7 @@ class kolab_notes_ui
         }
 
         $tree  = !$is_select ? true : null;
-        $lists = $this->plugin->get_lists($tree);
+        $lists = $this->plugin->driver->get_lists($tree);
         $jsenv = [];
 
         // @phpstan-ignore-next-line
@@ -175,7 +176,7 @@ class kolab_notes_ui
         } elseif (!$prop['editable']) {
             $classes[] = 'readonly';
         }
-        if ($prop['subscribed']) {
+        if (!empty($prop['subscribed'])) {
             $classes[] = 'subscribed';
         }
         if ($prop['class']) {
@@ -298,10 +299,9 @@ class kolab_notes_ui
     /**
      * Render create/edit form for notes lists (folders)
      */
-    public function list_editform($action, $list, $folder)
+    public function list_editform($action, $list)
     {
-        $this->list   = $list;
-        $this->folder = is_object($folder) ? $folder->name : ''; // UTF7;
+        $this->list = $list;
 
         $this->rc->output->set_env('pagetitle', $this->plugin->gettext('arialabelnotebookform'));
         $this->rc->output->add_handler('folderform', [$this, 'notebookform']);
@@ -313,51 +313,7 @@ class kolab_notes_ui
      */
     public function notebookform($attrib)
     {
-        $folder_name     = $this->folder;
-        $hidden_fields[] = ['name' => 'oldname', 'value' => $folder_name];
-
-        $storage = $this->rc->get_storage();
-        $delim   = $storage->get_hierarchy_delimiter();
-        $form   = [];
-
-        if (strlen($folder_name)) {
-            $options = $storage->folder_info($folder_name);
-
-            $path_imap = explode($delim, $folder_name);
-            array_pop($path_imap);  // pop off name part
-            $path_imap = implode($delim, $path_imap);
-        } else {
-            $path_imap = '';
-            $options   = [];
-        }
-
-        // General tab
-        $form['properties'] = [
-            'name'   => $this->rc->gettext('properties'),
-            'fields' => [],
-        ];
-
-        // folder name (default field)
-        $input_name = new html_inputfield(['name' => 'name', 'id' => 'noteslist-name', 'size' => 20]);
-        $form['properties']['fields']['name'] = [
-            'label' => $this->plugin->gettext('listname'),
-            'value' => $input_name->show($this->list['editname'], ['disabled' => ($options['norename'] || $options['protected'])]),
-            'id'    => 'noteslist-name',
-        ];
-
-        // prevent user from moving folder
-        if (!empty($options) && ($options['norename'] || $options['protected'])) {
-            $hidden_fields[] = ['name' => 'parent', 'value' => $path_imap];
-        } else {
-            $select = kolab_storage::folder_selector('note', ['name' => 'parent', 'id' => 'parent-folder'], $folder_name);
-            $form['properties']['fields']['path'] = [
-                'label' => $this->plugin->gettext('parentfolder'),
-                'value' => $select->show(strlen($folder_name) ? $path_imap : ''),
-                'id'    => 'parent-folder',
-            ];
-        }
-
-        $form_html = kolab_utils::folder_form($form, $folder_name, 'kolab_notes', $hidden_fields);
+        $form_html = $this->plugin->driver->list_form($this->list);
 
         return html::tag('form', $attrib + ['action' => '#', 'method' => 'post', 'id' => 'noteslistpropform'], $form_html);
     }

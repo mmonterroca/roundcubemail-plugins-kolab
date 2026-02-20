@@ -56,8 +56,12 @@
             <ul class="toolbarmenu" id="notesoptionsmenu-menu" role="menu" aria-labelledby="aria-label-optionsmenu">
                 <li role="menuitem"><roundcube:button type="link" command="list-edit" label="edit" classAct="active" /></li>
                 <li role="menuitem"><roundcube:button type="link" command="list-delete" label="delete" classAct="active" /></li>
-                <li role="menuitem"><roundcube:button type="link" command="list-remove" label="kolab_notes.removelist" classAct="active" /></li>
-                <li role="menuitem"><roundcube:button type="link" command="folders" task="settings" label="managefolders" classAct="active" /></li>
+                <roundcube:if condition="env:kolab_notes_settings['subscriptions']" />
+                    <li role="menuitem"><roundcube:button type="link" command="list-remove" label="kolab_notes.removelist" classAct="active" /></li>
+                <roundcube:endif />
+                <roundcube:if condition="config:kolab_notes_driver == 'kolab'" />
+                    <li role="menuitem"><roundcube:button type="link" command="folders" task="settings" label="managefolders" classAct="active" /></li>
+                <roundcube:endif />
             </ul>
         </div>
     </div>

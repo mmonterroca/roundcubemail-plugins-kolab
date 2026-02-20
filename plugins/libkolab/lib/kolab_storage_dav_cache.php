@@ -217,13 +217,16 @@ class kolab_storage_dav_cache extends kolab_storage_cache
         }
 
         // Remove deleted objects
-        $old_index = array_filter($old_index);
+        $old_index = array_keys(array_filter($old_index));
         if (!empty($old_index)) {
-            $quoted_uids = implode(',', array_map([$this->db, 'quote'], $old_index));
-            $this->db->query(
-                "DELETE FROM `{$this->cache_table}` WHERE `folder_id` = ? AND `uid` IN ($quoted_uids)",
-                $this->folder_id
-            );
+            // Do it in chunks to handle huge number of deleted files
+            foreach (array_chunk($old_index, 1000) as $chunk) {
+                $quoted_uids = implode(',', array_map([$this->db, 'quote'], $chunk));
+                $this->db->query(
+                    "DELETE FROM `{$this->cache_table}` WHERE `folder_id` = ? AND `uid` IN ($quoted_uids)",
+                    $this->folder_id
+                );
+            }
         }
 
         return true;
@@ -668,20 +671,27 @@ class kolab_storage_dav_cache extends kolab_storage_cache
 
         if (!empty($fast_mode) && !empty($object)) {
             unset($object['_raw']);
-        } elseif ($noread) {
+        } elseif ($noread && !empty($object['_raw'])) {
             // We have the raw content already, parse it
-            if (!empty($object['_raw'])) {
-                $object['data'] = $object['_raw'];
-                if ($object = $this->folder->from_dav($object)) {
-                    $init($object);
-                    return $object;
-                }
+            $object['data'] = $object['_raw'];
+            if ($object = $this->folder->from_dav($object)) {
+                $init($object);
+                return $object;
             }
 
             return null;
         } else {
+            $_object = $object ?? [];
+
             // Fetch a complete object from the server
             $object = $this->folder->read_object($sql_arr['uid'], '*');
+
+            // Copy some props that may not be available by just reading the object content (e.g. for notes)
+            foreach (array_merge($this->data_props, ['created', 'changed']) as $prop) {
+                if (!isset($object[$prop]) && isset($_object[$prop])) {
+                    $object[$prop] = $_object[$prop];
+                }
+            }
         }
 
         return $object;
