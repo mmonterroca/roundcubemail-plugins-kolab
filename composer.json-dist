@@ -13,7 +13,6 @@
         "pear/pear-core-minimal": "~1.10.1",
         "pear/net_socket": "~1.2.1",
         "pear/auth_sasl": "~1.1.0",
-        "pear/net_idna2": "~0.2.0",
         "pear/mail_mime": "~1.10.0",
         "pear/net_smtp": "~1.7.1",
         "pear/net_ldap2": "~2.2.0",
@@ -27,5 +26,12 @@
         "friendsofphp/php-cs-fixer": "^3.0",
         "phpstan/phpstan": "^1.2",
         "phpunit/phpunit": "^9 || ^10 || ^11"
+    },
+    "config": {
+        "audit": {
+            "ignore": [
+                "PKSA-y2cr-5h3j-g3ys"
+            ]
+        }
     }
 }
