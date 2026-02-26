@@ -629,7 +629,7 @@ class kolab_storage
             }
 
             if ($data = $metadata[$folder] ?? null) {
-                if (($name = $data[self::NAME_KEY_PRIVATE]) || ($name = $data[self::NAME_KEY_SHARED])) {
+                if (($name = $data[self::NAME_KEY_PRIVATE] ?? null) || ($name = $data[self::NAME_KEY_SHARED] ?? null)) {
                     return $name;
                 }
             }
