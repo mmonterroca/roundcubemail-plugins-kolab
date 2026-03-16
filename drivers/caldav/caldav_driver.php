@@ -562,7 +562,9 @@ class caldav_driver extends kolab_driver
         $newcats = array_udiff(
             array_keys($categories),
             array_keys($old_categories),
-            function ($a, $b) { return strcasecmp($a, $b); }
+            function ($a, $b) {
+                return strcasecmp($a, $b);
+            }
         );
 
         if (!empty($newcats)) {
@@ -747,5 +749,13 @@ class caldav_driver extends kolab_driver
         ];
 
         return kolab_utils::folder_form($form, $folder ?? null, 'calendar', []);
+    }
+
+    /**
+     * CalDAV connection health check
+     */
+    public function healthcheck($user, $pass)
+    {
+        return $this->storage->dav->healthcheck($user, $pass);
     }
 }
