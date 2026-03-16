@@ -124,6 +124,10 @@ window.rcmail && window.files_api && rcmail.addEventListener('init', function() 
     else {
       rcmail.enable_command('folder-mount', rcmail.env.external_sources);
     }
+
+    if (rcmail.env.files_caps && rcmail.env.files_caps.BACKEND == 'kolabfiles') {
+      $('#manage-folders-btn,#share-folder-btn').each(function () { $(this).parent().hide(); });
+    }
   }
 
   kolab_files_init();
