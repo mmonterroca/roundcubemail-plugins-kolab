@@ -219,7 +219,9 @@ class Driver implements DriverInterface
             $tag_members = self::resolve_members($tag);
 
             foreach ((array) $tag_members as $folder => $_uids) {
-                array_walk($_uids, function (&$uid, $key, $folder) { $uid .= '-' . $folder; }, $folder);
+                array_walk($_uids, function (&$uid, $key, $folder) {
+                    $uid .= '-' . $folder;
+                }, $folder);
 
                 foreach (array_intersect($uids, $_uids) as $uid) {
                     $message_tags[$uid][] = $tag['uid'];

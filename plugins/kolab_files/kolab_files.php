@@ -66,6 +66,8 @@ class kolab_files extends rcube_plugin
         $this->add_hook('startup', [$this, 'startup']);
 
         $this->add_hook('preferences_save', [$this, 'preferences_save']);
+
+        $this->add_hook('health_check', [$this, 'health_check']);
     }
 
     /**
@@ -120,6 +122,22 @@ class kolab_files extends rcube_plugin
         }
     }
 
+    /**
+     * Health check action handler
+     */
+    public function health_check($args)
+    {
+        $args['checks']['Kolab-Files'] = function ($opts) {
+            $engine = $this->engine();
+            if ($engine === false) {
+                return [false, "Files engine misconfigured"];
+            }
+
+            return $engine->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
+        };
+
+        return $args;
+    }
     /**
      * Refresh hook handler
      */

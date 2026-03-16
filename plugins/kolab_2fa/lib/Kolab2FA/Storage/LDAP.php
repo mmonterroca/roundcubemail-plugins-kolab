@@ -211,7 +211,9 @@ class LDAP extends Base
             $new_attrs = $old_attrs = Net_LDAP3::normalize_entry($user_attrs);
             $new_attrs[$role_attr] = array_merge(
                 array_unique($auth_roles),
-                array_filter((array)$old_attrs[$role_attr], function ($f) use ($internals) { return !in_array($f, $internals); })
+                array_filter((array)$old_attrs[$role_attr], function ($f) use ($internals) {
+                    return !in_array($f, $internals);
+                })
             );
 
             $result = $this->conn->modify_entry($this->userdn, $old_attrs, $new_attrs);

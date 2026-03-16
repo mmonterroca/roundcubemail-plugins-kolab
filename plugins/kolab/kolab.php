@@ -30,6 +30,7 @@ class kolab extends rcube_plugin
         'Kolab\Contacts',
         'Kolab\Delegation',
         'Kolab\Helpdesk',
+        'Kolab\HealthCheck',
         'Kolab\Users',
     ];
 

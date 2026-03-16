@@ -49,6 +49,7 @@ class kolab_dav_client
     protected $path;
     protected $rc;
     protected $responseHeaders = [];
+    protected $responseCode = null;
 
     /**
      * Object constructor
@@ -87,13 +88,16 @@ class kolab_dav_client
         ];
 
         $this->responseHeaders = [];
+        $this->responseCode =  null;
 
         $path = $this->normalize_location($path);
 
         try {
             $request = $this->initRequest($this->url . $path, $method, $request_config);
 
-            $request->setAuth($this->user, $this->password);
+            if ($this->password !== null && $this->password !== '') {
+                $request->setAuth($this->user, $this->password);
+            }
 
             if ($body) {
                 $request->setBody($body);
@@ -128,6 +132,7 @@ class kolab_dav_client
             }
 
             $this->responseHeaders = $response->getHeader();
+            $this->responseCode = $code;
 
             return $noxml ? $body : $this->parseXML($body);
         } catch (Exception $e) {
@@ -141,12 +146,12 @@ class kolab_dav_client
      *
      * @return array|false Homes locations or False on error
      */
-    public function discover()
+    public function discover($force = false)
     {
         if ($cache = $this->get_cache()) {
             $cache_key = "discover." . md5($this->url);
 
-            if ($homes = $cache->get($cache_key)) {
+            if (!$force && ($homes = $cache->get($cache_key))) {
                 return $homes;
             }
         }
@@ -251,6 +256,25 @@ class kolab_dav_client
         }
 
         return null;
+    }
+
+    /**
+     * Health check.
+     *
+     * @return array
+     */
+    public function healthcheck(string $user, string $pass)
+    {
+        $this->setCredentials($user, $pass);
+
+        if ($pass !== '') {
+            $result = $this->discover(true) !== false;
+        } else {
+            $result = $this->request('', 'OPTIONS');
+            $result = $result !== false || $this->responseCode === 401;
+        }
+
+        return [$result, $result ? null : "Failed base URL: {$this->url}"];
     }
 
     /**
@@ -1109,6 +1133,18 @@ class kolab_dav_client
         $response = $this->request($location, 'POST', $body, $headers);
 
         return $response !== false;
+    }
+
+    /**
+     * Set user name and password
+     *
+     * @param string $user     Username
+     * @param string $password Password
+     */
+    public function setCredentials($user, $password): void
+    {
+        $this->user = $user;
+        $this->password = $password;
     }
 
     /**

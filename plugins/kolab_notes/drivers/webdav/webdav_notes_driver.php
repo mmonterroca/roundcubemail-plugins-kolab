@@ -587,7 +587,9 @@ class webdav_notes_driver extends kolab_notes_driver
 
         // convert link references into simple URIs
         if (array_key_exists('links', $object)) {
-            $object['links'] = array_map(function ($link) { return is_array($link) ? $link['uri'] : strval($link); }, $object['links']);
+            $object['links'] = array_map(function ($link) {
+                return is_array($link) ? $link['uri'] : strval($link);
+            }, $object['links']);
         } else {
             if ($old) {
                 $object['links'] = $old['links'] ?? [];

@@ -1033,7 +1033,7 @@ class kolab_files_engine
     /**
      * Get API token for current user session, authenticate if needed
      */
-    public function get_api_token($configure = true)
+    public function get_api_token($configure = true, $conf = [])
     {
         $token = $_SESSION['kolab_files_token'] ?? null;
         $time  = $_SESSION['kolab_files_time'] ?? null;
@@ -1067,7 +1067,13 @@ class kolab_files_engine
             // Go with authenticate request
             $url->setQueryVariables(['method' => 'authenticate', 'version' => self::API_VERSION]);
             $request->setUrl($url);
-            $request->setAuth($this->rc->user->get_username(), $this->rc->decrypt($_SESSION['password']));
+
+            $pass = (string) ($conf['pass'] ?? $this->rc->decrypt($_SESSION['password']));
+            $user = (string) ($conf['user'] ?? $this->rc->user->get_username());
+
+            if ($user !== '' && $pass !== '') {
+                $request->setAuth($user, $pass);
+            }
 
             // Allow plugins (e.g. kolab_sso) to modify the request
             $this->rc->plugins->exec_hook('chwala_authenticate', ['request' => $request]);
@@ -1182,8 +1188,10 @@ class kolab_files_engine
 
         // set Referer which is used as an origin for cross-window
         // communication with document editor iframe
-        $host = $_SERVER['REQUEST_SCHEME'] . '://' . $_SERVER['HTTP_HOST'];
-        $this->request->setHeader('referer', $host);
+        if (isset($_SERVER['REQUEST_SCHEME']) && isset($_SERVER['HTTP_HOST'])) {
+            $host = $_SERVER['REQUEST_SCHEME'] . '://' . $_SERVER['HTTP_HOST'];
+            $this->request->setHeader('referer', $host);
+        }
 
         return $this->request;
     }
@@ -1215,6 +1223,28 @@ class kolab_files_engine
         } catch (Exception $e) {
             rcube::raise_error($e, true, false);
         }
+    }
+
+    /**
+     * File server connection health check
+     */
+    public function healthcheck($user, $pass)
+    {
+        if ($pass !== '') {
+            $result = $this->get_api_token(false, ['user' => $user, 'pass' => $pass]);
+        } else {
+            $result = false;
+            try {
+                $request = $this->get_request(['method' => 'ping']);
+                $response = $request->send();
+                $status = $response->getStatus();
+                $result = $status === 200 && str_contains($response->getBody(), '401');
+            } catch (Exception $e) {
+                $error = $e->getMessage();
+            }
+        }
+
+        return [$result, $result ? null : ($error ?? "Failed base URL: {$this->url_srv}/api")];
     }
 
     /**

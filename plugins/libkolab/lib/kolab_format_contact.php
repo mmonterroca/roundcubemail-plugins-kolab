@@ -146,7 +146,9 @@ class kolab_format_contact extends kolab_format
                 $vemails->push(new Email($email['address'], intval($type)));
             }
         } else {
-            $vemails = self::array2vector(array_map(function ($v) { return $v['address']; }, $object['email']));
+            $vemails = self::array2vector(array_map(function ($v) {
+                return $v['address'];
+            }, $object['email']));
         }
         $this->obj->setEmailAddresses($vemails);
 

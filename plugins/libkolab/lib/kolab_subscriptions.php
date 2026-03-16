@@ -195,7 +195,9 @@ class kolab_subscriptions
 
             // Update subscriptions if any folder was removed from the list
             if (!empty($update)) {
-                $data = array_map(function ($v) { return $v[0]; }, $result);
+                $data = array_map(function ($v) {
+                    return $v[0];
+                }, $result);
                 $this->update_subscriptions($deviceid, $type, $data);
             }
         }

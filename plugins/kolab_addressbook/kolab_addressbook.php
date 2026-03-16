@@ -114,6 +114,8 @@ class kolab_addressbook extends rcube_plugin
             $this->add_texts('localization');
             $this->add_hook('preferences_list', [$this, 'prefs_list']);
             $this->add_hook('preferences_save', [$this, 'prefs_save']);
+        } elseif ($this->rc->task == 'cli') {
+            $this->add_hook('health_check', [$this, 'health_check']);
         }
 
         if ($this->driver instanceof kolab_contacts_driver) {
@@ -121,6 +123,20 @@ class kolab_addressbook extends rcube_plugin
             $this->add_hook('folder_rename', [$this, 'prefs_folder_rename']);
             $this->add_hook('folder_update', [$this, 'prefs_folder_update']);
         }
+    }
+
+    /**
+     * Health check action handler
+     */
+    public function health_check($args)
+    {
+        if (method_exists($this->driver, 'healthcheck')) {
+            $args['checks']['Contacts'] = function ($opts) {
+                return $this->driver->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
+            };
+        }
+
+        return $args;
     }
 
     /**
@@ -211,7 +227,9 @@ class kolab_addressbook extends rcube_plugin
                 $kolab .= $this->folder_tree_html($tree, $sources, $jsdata);
             }
         } else {
-            $filter = function ($source) { return !empty($source['kolab']) && empty($source['hidden']); };
+            $filter = function ($source) {
+                return !empty($source['kolab']) && empty($source['hidden']);
+            };
             foreach (array_filter($sources, $filter) as $j => $source) {
                 $id = strval(strlen($source['id']) ? $source['id'] : $j);
                 $kolab .= $this->addressbook_list_item($id, $source, $jsdata) . '</li>';
@@ -220,8 +238,12 @@ class kolab_addressbook extends rcube_plugin
 
         $out .= $kolab . $spec;
 
-        $this->rc->output->set_env('contactgroups', array_filter($jsdata, function ($src) { return isset($src['type']) && $src['type'] == 'group'; }));
-        $this->rc->output->set_env('address_sources', array_filter($jsdata, function ($src) { return !isset($src['type']) || $src['type'] != 'group'; }));
+        $this->rc->output->set_env('contactgroups', array_filter($jsdata, function ($src) {
+            return isset($src['type']) && $src['type'] == 'group';
+        }));
+        $this->rc->output->set_env('address_sources', array_filter($jsdata, function ($src) {
+            return !isset($src['type']) || $src['type'] != 'group';
+        }));
 
         $args['content'] = html::tag('ul', $args, $out, html::$common_attrib);
         return $args;

@@ -1676,7 +1676,9 @@ class kolab_driver extends calendar_driver
         $newcats = array_udiff(
             array_keys($categories),
             array_keys($old_categories),
-            function ($a, $b) { return strcasecmp($a, $b); }
+            function ($a, $b) {
+                return strcasecmp($a, $b);
+            }
         );
 
         if (!empty($newcats)) {

@@ -97,6 +97,7 @@ class tasklist extends rcube_plugin
 
         $this->add_hook('startup', [$this, 'startup']);
         $this->add_hook('user_delete', [$this, 'user_delete']);
+        $this->add_hook('health_check', [$this, 'health_check']);
     }
 
     /**
@@ -215,6 +216,23 @@ class tasklist extends rcube_plugin
         $this->driver = new $driver_class($this);
 
         $this->rc->output->set_env('tasklist_driver', $driver_name);
+    }
+
+    /**
+     * Health check action handler
+     */
+    public function health_check($args)
+    {
+        $this->load_driver();
+
+        if (method_exists($this->driver, 'healthcheck')) {
+            $args['checks']['Tasklist'] = function ($opts) {
+                // @phpstan-ignore-next-line
+                return $this->driver->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
+            };
+        }
+
+        return $args;
     }
 
     /**
@@ -753,7 +771,9 @@ class tasklist extends rcube_plugin
 
         // convert link references into simple URIs
         if (array_key_exists('links', $rec)) {
-            $rec['links'] = array_map(function ($link) { return is_array($link) ? $link['uri'] : strval($link); }, (array)$rec['links']);
+            $rec['links'] = array_map(function ($link) {
+                return is_array($link) ? $link['uri'] : strval($link);
+            }, (array)$rec['links']);
         }
 
         // convert invalid data

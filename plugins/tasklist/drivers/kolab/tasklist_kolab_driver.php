@@ -569,7 +569,9 @@ class tasklist_kolab_driver extends tasklist_driver
     {
         $config = kolab_storage_config::get_instance();
         $tags   = $config->get_tags();
-        $backend_tags = array_map(function ($v) { return $v['name']; }, $tags);
+        $backend_tags = array_map(function ($v) {
+            return $v['name'];
+        }, $tags);
 
         return array_values(array_unique(array_merge($this->tags, $backend_tags)));
     }
@@ -1201,7 +1203,9 @@ class tasklist_kolab_driver extends tasklist_driver
         } else {
             $config = kolab_storage_config::get_instance();
             $tags   = $config->get_tags($object['uid']);
-            $object['tags'] = array_map(function ($v) { return $v['name']; }, $tags);
+            $object['tags'] = array_map(function ($v) {
+                return $v['name'];
+            }, $tags);
         }
     }
 

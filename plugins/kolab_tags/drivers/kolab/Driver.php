@@ -162,7 +162,9 @@ class Driver implements DriverInterface
             $tag['uids'] = kolab_storage_config::resolve_members($tag, true);
 
             foreach ((array) $tag['uids'] as $folder => $_uids) {
-                array_walk($_uids, function (&$uid, $key, $folder) { $uid .= '-' . $folder; }, $folder);
+                array_walk($_uids, function (&$uid, $key, $folder) {
+                    $uid .= '-' . $folder;
+                }, $folder);
 
                 foreach (array_intersect($uids, $_uids) as $uid) {
                     $message_tags[$uid][] = $tag['uid'];

@@ -97,6 +97,9 @@ class calendar extends rcube_plugin
         } elseif ($this->rc->task != 'login') {
             // default startup routine
             $this->add_hook('startup', [$this, 'startup']);
+
+            // health check in CLI
+            $this->add_hook('health_check', [$this, 'health_check']);
         }
 
         $this->add_hook('user_delete', [$this, 'user_delete']);
@@ -302,6 +305,23 @@ class calendar extends rcube_plugin
         }
 
         return $this->ical;
+    }
+
+    /**
+     * Health check action handler
+     */
+    public function health_check($args)
+    {
+        $this->load_driver();
+
+        if (method_exists($this->driver, 'healthcheck')) {
+            $args['checks']['Calendar'] = function ($opts) {
+                // @phpstan-ignore-next-line
+                return $this->driver->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
+            };
+        }
+
+        return $args;
     }
 
     /**
@@ -3010,7 +3030,9 @@ $("#rcmfd_new_category").keypress(function(event) {
             $calendars = $this->driver->list_calendars(calendar_driver::FILTER_PERSONAL);
             $events    = $this->driver->load_events($day_start->format('U'), $day_end->format('U'), null, array_keys($calendars));
 
-            usort($events, function ($a, $b) { return $a['start'] > $b['start'] ? 1 : -1; });
+            usort($events, function ($a, $b) {
+                return $a['start'] > $b['start'] ? 1 : -1;
+            });
 
             $before = $after = [];
             foreach ($events as $event) {
@@ -3499,7 +3521,9 @@ $("#rcmfd_new_category").keypress(function(event) {
                             if ($attendee['status'] == 'DELEGATED') {
                                 //Also find and copy the delegatee
                                 $delegatee_email = $attendee['email'];
-                                $delegatees = array_filter($event['attendees'], function ($attendee) use ($delegatee_email) { return $attendee['role'] != 'ORGANIZER' && $this->itip->compare_email($attendee['delegated-from'], $delegatee_email); });
+                                $delegatees = array_filter($event['attendees'], function ($attendee) use ($delegatee_email) {
+                                    return $attendee['role'] != 'ORGANIZER' && $this->itip->compare_email($attendee['delegated-from'], $delegatee_email);
+                                });
 
                                 if ($delegatee = $this->itip->find_attendee_by_email($event['attendees'], 'delegated-from', $attendee['email'])) {
                                     $update_attendees[] = $delegatee;

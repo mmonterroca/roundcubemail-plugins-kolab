@@ -886,7 +886,9 @@ class kolab_notes_driver
     {
         $config = kolab_storage_config::get_instance();
         $tags = $config->get_tags($uid);
-        $tags = array_map(function ($v) { return $v['name']; }, $tags);
+        $tags = array_map(function ($v) {
+            return $v['name'];
+        }, $tags);
 
         return $tags;
     }
@@ -981,7 +983,9 @@ class kolab_notes_driver
 
         // convert link references into simple URIs
         if (array_key_exists('links', $note)) {
-            $object['links'] = array_map(function ($link) { return is_array($link) ? $link['uri'] : strval($link); }, $note['links']);
+            $object['links'] = array_map(function ($link) {
+                return is_array($link) ? $link['uri'] : strval($link);
+            }, $note['links']);
         } else {
             if ($old) {
                 $object['links'] = $old['links'] ?? null;

@@ -7,6 +7,8 @@ namespace Kolab;
  */
 class Client
 {
+    protected static $lastError;
+
     protected static $cached_requests = [
         'get:api/v4/config/webmail',
         'get:api/v4/users/%d/delegators',
@@ -123,9 +125,11 @@ class Client
 
                 return $json;
             } else {
-                $rcube->raise_error("Request to $base_uri/$path failed [$code]: " . (string) $response->getBody(), true);
+                self::$lastError = "Request to $base_uri/$path failed [$code]";
+                $rcube->raise_error(self::$lastError . ': ' . (string) $response->getBody(), true);
             }
         } catch (\Exception $e) {
+            self::$lastError = $e->getMessage();
             $rcube->raise_error($e, true, false);
         }
     }
@@ -284,6 +288,30 @@ class Client
         return null;
     }
     */
+
+    /**
+     * Configuration/Health check
+     */
+    public static function healthcheck(string $user, string $pass): array
+    {
+        $post = [
+            'email' => $user,
+            'password' => $pass,
+            'mode' => 'fast',
+        ];
+
+        if (strlen($pass) > 0) {
+            $response = self::request('POST', 'api/auth/login', [], $post);
+        } else {
+            $response = self::request('GET', 'api/health/liveness');
+        }
+
+        if (empty($response)) {
+            return [false, self::$lastError ?? "Unknown error"];
+        }
+
+        return [true, null];
+    }
 
     /**
      * Clear all cache entries

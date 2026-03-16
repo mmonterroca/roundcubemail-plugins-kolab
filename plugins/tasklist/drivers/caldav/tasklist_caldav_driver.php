@@ -1590,4 +1590,12 @@ class tasklist_caldav_driver extends tasklist_driver
 
         return kolab_utils::folder_form($form, $folder ?? null, 'tasklist', $hidden_fields);
     }
+
+    /**
+     * CalDAV connection health check
+     */
+    public function healthcheck($user, $pass)
+    {
+        return $this->storage->dav->healthcheck($user, $pass);
+    }
 }

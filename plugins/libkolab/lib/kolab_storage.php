@@ -977,7 +977,9 @@ class kolab_storage
         $folders = self::$imap->list_folders($root, $mbox, null, null, !empty($postfilter));
 
         if (!empty($postfilter)) {
-            $folders = array_filter($folders, function ($folder) use ($postfilter) { return !preg_match($postfilter, $folder); });
+            $folders = array_filter($folders, function ($folder) use ($postfilter) {
+                return !preg_match($postfilter, $folder);
+            });
             $folders = self::$imap->sort_folder_list($folders);
         }
 

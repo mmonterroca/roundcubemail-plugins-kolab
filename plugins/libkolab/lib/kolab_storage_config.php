@@ -644,7 +644,9 @@ class kolab_storage_config
 
         while (!empty($uids)) {
             $chunk = array_splice($uids, 0, $limit);
-            $chunk = array_map(function ($v) { return ['member', '=', $v]; }, $chunk);
+            $chunk = array_map(function ($v) {
+                return ['member', '=', $v];
+            }, $chunk);
 
             $filter = [
                 ['type', '=', 'relation'],

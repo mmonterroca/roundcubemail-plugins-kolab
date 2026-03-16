@@ -332,7 +332,9 @@ class kolab_contacts extends rcube_addressbook
         }
 
         // sort groups by name
-        uasort($groups, function ($a, $b) { return strcoll($a['name'], $b['name']); });
+        uasort($groups, function ($a, $b) {
+            return strcoll($a['name'], $b['name']);
+        });
 
         return array_values($groups);
     }

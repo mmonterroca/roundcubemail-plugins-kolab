@@ -303,4 +303,14 @@ class carddav_contacts_driver
             'share_invitation' => $abook->share_invitation,
         ];
     }
+
+    /**
+     * CardDAV connection health check
+     */
+    public function healthcheck($user, $pass)
+    {
+        $storage = self::get_storage();
+
+        return $storage->dav->healthcheck($user, $pass);
+    }
 }
