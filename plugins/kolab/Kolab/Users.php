@@ -24,6 +24,10 @@ class Users extends Feature
      */
     public function readyHook($args): array
     {
+        if (in_array('user-search', (array) $this->rc->config->get('kolab-disabled-apis'))) {
+            return $args;
+        }
+
         $action = $args['task'] . '/' . $args['action'];
 
         // Intercept the user autocompletion request
@@ -46,6 +50,7 @@ class Users extends Feature
         if (
             $args['write'] === false // rendering of sub-pages
             || !in_array($this->rc->task, ['settings', 'calendar', 'tasks', 'addressbook'])
+            || in_array('user-search', (array) $this->rc->config->get('kolab-disabled-apis'))
         ) {
             return $args;
         }

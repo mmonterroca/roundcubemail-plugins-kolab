@@ -1075,8 +1075,8 @@ class kolab_files_engine
             $response = $request->send();
             $status   = $response->getStatus();
 
-            if ($status == 200 && ($body = json_decode($response->getBody(), true))) {
-                $token = $body['result']['token'];
+            if ($status == 200 && ($body = json_decode($response->getBody(), true)) && !empty($body['result'])) {
+                $token = $body['result']['token'] ?? null;
 
                 if ($token) {
                     $_SESSION['kolab_files_token'] = $token;
