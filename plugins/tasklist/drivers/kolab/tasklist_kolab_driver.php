@@ -1090,13 +1090,13 @@ class tasklist_kolab_driver extends tasklist_driver
 
                 // add to list if alarm is set
                 $alarm = libcalendaring::get_next_alarm($task, 'task');
-                if ($alarm && $alarm['time'] && $alarm['time'] <= $time && in_array($alarm['action'], $this->alarm_types)) {
+                if ($alarm && !empty($alarm['time']) && $alarm['time'] <= $time && in_array($alarm['action'], $this->alarm_types)) {
                     $id = $alarm['id'];  // use alarm-id as primary identifier
                     $candidates[$id] = [
                         'id'       => $id,
                         'title'    => $task['title'],
-                        'date'     => $task['date'],
-                        'time'     => $task['time'],
+                        'date'     => $task['date'] ?? null,
+                        'time'     => $task['time'] ?? null,
                         'notifyat' => $alarm['time'],
                         'action'   => $alarm['action'],
                     ];
