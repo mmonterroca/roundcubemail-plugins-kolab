@@ -361,7 +361,7 @@ class kolab_storage_config
             // parse_url does not work with imap:/// prefix
             $url   = parse_url(substr($url, 8));
             $path  = explode('/', $url['path']);
-            parse_str($url['query'], $params);
+            parse_str($url['query'] ?? '', $params);
 
             $uid  = array_pop($path);
             $ns   = array_shift($path);
