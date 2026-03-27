@@ -126,7 +126,14 @@ class Client
                 return $json;
             } else {
                 self::$lastError = "Request to $base_uri/$path failed [$code]";
-                $rcube->raise_error(self::$lastError . ': ' . (string) $response->getBody(), true);
+
+                // log only body if it is a JSON response
+                $body = (string) $response->getBody();
+                if (str_starts_with($body, '<')) {
+                    $body = '';
+                }
+
+                $rcube->raise_error(self::$lastError . ": {$body}", true);
             }
         } catch (\Exception $e) {
             self::$lastError = $e->getMessage();
