@@ -554,7 +554,7 @@ abstract class kolab_format_xcal extends kolab_format
                     );
                 } elseif ($valarm['action'] == 'AUDIO') {
                     $attach = new Attachment();
-                    $attach->setUri($valarm['uri'] ?: 'null', 'unknown');
+                    $attach->setUri(!empty($valarm['uri']) ? $valarm['uri'] : 'null', 'unknown');
                     $alarm = new Alarm($attach);
                 } else {
                     // action == DISPLAY
