@@ -1,8 +1,8 @@
 Kolab Groupware integration plugin
 ==================================
 
-This plugin implements some features of Kolab Groupware, especially those that require access to
-information via the Kolab Cockpit API.
+This plugin implements some features of Kolab Groupware, especially those that require access
+to information via the Kolab Cockpit API.
 
 WARNING: This plugin does work with calendar/tasklist plugins that MUST be configured to use
 DAV drivers.
