@@ -1486,7 +1486,7 @@ class kolab_storage
 
         self::folder_subscribe($folder);
 
-        if ($props['active']) {
+        if (!empty($props['active'])) {
             self::set_state($folder, true);
         }
 

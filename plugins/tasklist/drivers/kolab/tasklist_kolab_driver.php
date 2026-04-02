@@ -1253,7 +1253,7 @@ class tasklist_kolab_driver extends tasklist_driver
             // 'id' is given
             if (!empty($prop['id'])) {
                 if (!empty($prop['list'])) {
-                    $list_id = $prop['_fromlist'] ?: $prop['list'];
+                    $list_id = !empty($prop['_fromlist']) ? $prop['_fromlist'] : $prop['list'];
                     if (strpos($prop['id'], $list_id . ':') === 0) {
                         $prop['uid'] = substr($prop['id'], strlen($list_id) + 1);
                     } else {
