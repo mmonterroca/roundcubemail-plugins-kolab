@@ -55,6 +55,11 @@ class Configuration extends Feature
                 case 'plugins':
                     foreach ($value as $plugin) {
                         if (!$this->rc->plugins->get_plugin($plugin)) {
+                            if ($plugin == 'kolab_2fa' && !defined('RCMAIL_START')) {
+                                // Don't load kolab_2fa outside of webmail
+                                continue;
+                            }
+
                             $loaded = $this->rc->plugins->load_plugin($plugin);
 
                             // Depending on whether we load the kolab_2fa plugin from startup hook
