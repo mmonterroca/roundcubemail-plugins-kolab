@@ -7,6 +7,8 @@ namespace Kolab;
  */
 class Configuration extends Feature
 {
+    private $done = false;
+
     /**
      * Feature initialization
      */
@@ -14,6 +16,7 @@ class Configuration extends Feature
     {
         $this->plugin->add_hook('startup', [$this, 'startupHook']);
         $this->plugin->add_hook('ready', [$this, 'readyHook']);
+        $this->plugin->add_hook('authenticate', [$this, 'authenticateHook']);
     }
 
     /**
@@ -51,15 +54,17 @@ class Configuration extends Feature
                     continue 2;
                 case 'plugins':
                     foreach ($value as $plugin) {
-                        // Note that kolab_2fa plugin does not work when kolab_auth plugin is disabled,
-                        // it does not inject itself into authentication process. We may be able to fix
-                        // that, but since in Kolab4 we use SSO this should not be an issue.
-                        // The 2FA UI should still work.
-                        // In the future we might move this UI into Cockpit or use companion app
-                        // and drop the plugin completely.
-
                         if (!$this->rc->plugins->get_plugin($plugin)) {
-                            $this->rc->plugins->load_plugin($plugin);
+                            $loaded = $this->rc->plugins->load_plugin($plugin);
+
+                            // Depending on whether we load the kolab_2fa plugin from startup hook
+                            // or other (in logon process or in settings) we might need to invoke its
+                            // startup initialization code
+                            if ($loaded && $plugin == 'kolab_2fa' && $this->rc->task != 'settings') {
+                                /** @var \kolab_2fa $kolab_2fa */
+                                $kolab_2fa = $this->rc->plugins->get_plugin($plugin);
+                                $kolab_2fa->startup(['task' => $this->rc->task ?? '', 'action' => $this->rc->action ?? '']);
+                            }
                         }
                     }
 
@@ -147,13 +152,38 @@ class Configuration extends Feature
     }
 
     /**
+     * Authentication hook handler
+     */
+    public function authenticateHook($args): array
+    {
+        // Startup handler is not enough to properly load kolab_2fa plugin
+        // for the webmail logon page
+        if (defined('RCMAIL_START') && empty($args['abort']) && !empty($args['valid'])
+            && empty($args['sso']) && $args['user'] !== '' && $args['pass'] !== ''
+        ) {
+            $this->rc->user->data = ['username' => $args['user']];
+            $this->rc->password = $args['pass'];
+            $this->applyConfiguration($this->getConfig());
+        }
+
+        return $args;
+    }
+
+    /**
      * Startup hook handler
      */
     public function startupHook($args): array
     {
         // For Kolab Syncroton we have to use the 'ready' hook.
         if ($args['task'] != 'syncroton') {
-            $this->applyConfiguration(Client::getMyConfig());
+            // For the 2FA logon step we have to use user credentials from the session
+            // to get the configuration and be able to enable the kolab_2fa plugin
+            if ($args['task'] == 'login' && !empty($_SESSION['kolab_2fa_factors'])) {
+                // note: password is already set in session
+                $this->rc->user->data = ['username' => $_SESSION['username']];
+            }
+
+            $this->applyConfiguration($this->getConfig());
         }
 
         return $args;
@@ -167,9 +197,26 @@ class Configuration extends Feature
         // For Kolab Syncroton we have to use the 'ready' hook. In 'startup' hook
         // user is not yet authenticated.
         if ($args['task'] == 'syncroton') {
-            $this->applyConfiguration(Client::getMyConfig());
+            $this->applyConfiguration($this->getConfig());
         }
 
         return $args;
+    }
+
+    /**
+     * Get webmail configuration for Kolab API
+     */
+    private function getConfig(): array
+    {
+        if ($this->done) {
+            // We make sure to trigger configuration once per request
+            return [];
+        }
+
+        $config = Client::getMyConfig();
+
+        $this->done = !empty($config);
+
+        return $config;
     }
 }
