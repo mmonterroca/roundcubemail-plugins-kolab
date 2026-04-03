@@ -442,7 +442,7 @@ class kolab_addressbook extends rcube_plugin
      */
     public function get_address_book($p)
     {
-        if ($p['id']) {
+        if ($p['id'] && empty($p['instance'])) {
             if ($source = $this->driver->get_address_book($p['id'])) {
                 $p['instance'] = $source;
 
