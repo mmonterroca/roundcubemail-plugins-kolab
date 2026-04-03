@@ -89,15 +89,15 @@ class kolab extends rcube_plugin
      */
     public function loginAfterHook($args): array
     {
-        // This is the best moment to clear the client cache
-        Kolab\Client::cacheClear();
-
-        // Handle client timezone argument in SSO return from Cockpit
-        // @TODO: We could also pass timezone via a claim in the OAuth token
-        // Note: It is currently possible to get the client timezone only because we load
-        // Cockpit page during the SSO redirect. If we change that (e.g. if we use cookies instead of browser storage,
-        // which might be useful for better responsiveness) detecting timezone will not be possible.
         if (!empty($_SESSION['oauth_token'])) {
+            // This is the best moment to clear the client cache when using SSO
+            Kolab\Client::cacheClear();
+
+            // Handle client timezone argument in SSO return from Cockpit
+            // @TODO: We could also pass timezone via a claim in the OAuth token
+            // Note: It is currently possible to get the client timezone only because we load
+            // Cockpit page during the SSO redirect. If we change that (e.g. if we use cookies instead of browser storage,
+            // which might be useful for better responsiveness) detecting timezone will not be possible.
             $timezone = \rcube_utils::get_input_string('timezone', \rcube_utils::INPUT_GPC);
             if ($timezone && preg_match('|^[a-z0-9/_+-]+$|i', $timezone)) {
                 $_SESSION['timezone'] = $timezone;

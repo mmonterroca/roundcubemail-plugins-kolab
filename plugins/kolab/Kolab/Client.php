@@ -36,44 +36,51 @@ class Client
         $stack = new \GuzzleHttp\HandlerStack();
         $stack->setHandler(\GuzzleHttp\choose_handler());
 
-        if (!str_starts_with($path, 'api/auth/login')) {
-            $stack->push(\GuzzleHttp\Middleware::retry(
-                function (
-                    int $retries,
-                    \GuzzleHttp\Psr7\Request $request,
-                    \GuzzleHttp\Psr7\Response $response = null,
-                    $exception = null
-                ) {
-                    $maxRetries = 2;
+        $delay = 0;
+        $stack->push(\GuzzleHttp\Middleware::retry(
+            function (
+                int $retries,
+                \GuzzleHttp\Psr7\Request $request,
+                \GuzzleHttp\Psr7\Response $response = null,
+                $exception = null
+            ) use (&$delay, $path) {
+                $code = $response?->getStatusCode();
+                $delay = 0;
 
-                    if ($retries >= $maxRetries) {
-                        return false;
-                    }
-
-                    if ($response && $response->getStatusCode() === 401) {
-                        self::refreshAccessToken();
-                        return true;
-                    }
-
-                    return false;
-                },
-                function (int $retries) {
-                    return 0; // no delay on retry
+                if ($code === 429) {
+                    $delay = ((int) array_first($response->getHeader('X-RateLimit-Remaining'))) ?: 5;
+                    return true;
                 }
-            ));
-        }
+
+                // Refresh token and try again
+                if ($code === 401 && $path != 'api/auth/login') {
+                    return self::refreshAccessToken();
+                }
+
+                return false;
+            },
+            function (int $retries) use ($delay) {
+                return $delay;
+            }
+        ));
 
         $stack->push(\GuzzleHttp\Middleware::mapRequest(
             function (\GuzzleHttp\Psr7\Request $request) use ($rcube, $debug) {
-                if ($debug) {
-                    self::requestDebug($request);
-                }
-
                 if (!str_starts_with($request->getUri()->getPath(), '/api/auth/login')) {
+                    if (!isset($_SESSION['kolab_access_token'])) {
+                        if (!self::refreshAccessToken()) {
+                            // Prevent from sending the request if we don't have a valid token
+                            throw new \Exception('Login failed');
+                        }
+                    }
                     if (isset($_SESSION['kolab_access_token'])) {
                         $token = $rcube->decrypt($_SESSION['kolab_access_token']);
-                        return $request->withHeader('Authorization', 'Bearer ' . $token);
+                        $request = $request->withHeader('Authorization', 'Bearer ' . $token);
                     }
+                }
+
+                if ($debug) {
+                    self::requestDebug($request);
                 }
 
                 return $request;
@@ -136,15 +143,17 @@ class Client
                 $rcube->raise_error(self::$lastError . ": {$body}", true);
             }
         } catch (\Exception $e) {
-            self::$lastError = $e->getMessage();
-            $rcube->raise_error($e, true, false);
+            if ($e->getMessage() != 'Login failed') {
+                self::$lastError = $e->getMessage();
+                $rcube->raise_error($e, true, false);
+            }
         }
     }
 
     /**
      * Get a new access token
      */
-    private static function refreshAccessToken()
+    private static function refreshAccessToken(): bool
     {
         $rcube = \rcube::get_instance();
         $username = $rcube->get_user_name();
@@ -161,7 +170,14 @@ class Client
         if ($response && isset($response->access_token)) {
             $_SESSION['kolab_access_token'] = $rcube->encrypt($response->access_token);
             $_SESSION['kolab_user_id'] = $response->id ?? null;
+
+            // This is the best moment to clear the client cache
+            self::cacheClear();
+
+            return true;
         }
+
+        return false;
     }
 
     /**
@@ -377,6 +393,10 @@ class Client
     protected static function cacheInstance(): ?\rcube_cache
     {
         $rcube = \rcube::get_instance();
+
+        if (empty($rcube->user?->ID)) {
+            return null;
+        }
 
         if ($type = $rcube->config->get('kolab_client_cache')) {
             $ttl = $rcube->config->get('kolab_client_cache_ttl', '10m');
