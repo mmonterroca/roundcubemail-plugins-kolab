@@ -257,7 +257,7 @@ class kolab_addressbook extends rcube_plugin
         $out = '';
         foreach ($node->children as $folder) {
             $id = $folder->id;
-            $source = $data[$id];
+            $source = $data[$id] ?? null;
             $is_collapsed = strpos($this->rc->config->get('collapsed_abooks', ''), '&' . rawurlencode($id) . '&') !== false;
 
             if ($folder instanceof kolab_storage_folder_virtual) {
@@ -369,7 +369,7 @@ class kolab_addressbook extends rcube_plugin
         );
 
         $groupdata = ['out' => '', 'jsdata' => $jsdata, 'source' => $id];
-        if ($source['groups']) {
+        if (!empty($source['groups'])) {
             if (function_exists('rcmail_contact_groups')) {
                 $groupdata = rcmail_contact_groups($groupdata);
             } else {

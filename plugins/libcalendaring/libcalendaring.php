@@ -800,8 +800,8 @@ class libcalendaring extends rcube_plugin
                 'start'    => !empty($alarm['start']) ? $this->adjust_timezone($alarm['start'])->format('c') : '',
                 'end'      => !empty($alarm['end']) ? $this->adjust_timezone($alarm['end'])->format('c') : '',
                 'allDay'   => !empty($alarm['allday']),
-                'action'   => $alarm['action'],
-                'title'    => $alarm['title'],
+                'action'   => $alarm['action'] ?? null,
+                'title'    => $alarm['title'] ?? null,
                 'location' => $alarm['location'] ?? null,
             ];
         }
