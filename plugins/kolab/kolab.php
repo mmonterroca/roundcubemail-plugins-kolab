@@ -42,6 +42,12 @@ class kolab extends rcube_plugin
         // register autoloader for included classes
         spl_autoload_register([$this, 'autoloader']);
 
+        // Load the calendar plugin for special unauthenticated actions
+        $action = rcmail::get_instance()->action;
+        if ($action == 'attend' || $action == 'feed') {
+            $this->require_plugin('calendar');
+        }
+
         $this->add_hook('startup', [$this, 'startupHook']);
         $this->add_hook('login_after', [$this, 'loginAfterHook']);
 
