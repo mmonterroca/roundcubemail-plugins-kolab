@@ -425,7 +425,7 @@ class kolab_notes_driver
             }
 
             // apply to child folders, too
-            if ($list['recursive']) {
+            if (!empty($list['recursive'])) {
                 foreach ((array)kolab_storage::list_folders($folder->name, '*', 'node') as $subfolder) {
                     if (isset($list['permanent'])) {
                         ($list['permanent'] ? kolab_storage::folder_subscribe($subfolder) : kolab_storage::folder_unsubscribe($subfolder));

@@ -54,7 +54,7 @@ class kolab extends rcube_plugin
         // Load the calendar plugin for special unauthenticated actions
         // This must be at the end to so we have the correct configuration available
         // while loading the calendar plugin
-        $action = \rcube::get_instance()->action;
+        $action = \rcube::get_instance()->action ?? '';
         if ($action == 'attend' || $action == 'feed') {
             $this->require_plugin('calendar');
         }

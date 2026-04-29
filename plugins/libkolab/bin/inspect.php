@@ -36,11 +36,11 @@ function print_usage()
 }
 
 // read arguments
-$opts = rcube_utils::get_opt(array(
+$opts = rcube_utils::get_opt([
     'u' => 'username',
     'p' => 'password',
     'v' => 'verbose',
-));
+]);
 
 $operation = $opts[0];
 $user = $opts['username'];
@@ -55,7 +55,7 @@ if ($verbose) {
 
 // check the initial error state
 if ($rc->config->get_error() || $rc->db->is_error()) {
-     rcmail_fatal_error();
+    rcmail_fatal_error();
 }
 
 // Login
