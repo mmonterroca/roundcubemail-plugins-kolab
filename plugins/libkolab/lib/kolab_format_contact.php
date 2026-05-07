@@ -212,7 +212,7 @@ class kolab_format_contact extends kolab_format
         $this->obj->setTelephones($tels);
 
         if (isset($object['gender'])) {
-            $this->obj->setGender($this->gendermap[$object['gender']] ? $this->gendermap[$object['gender']] : Contact::NotSet);
+            $this->obj->setGender($this->gendermap[$object['gender']] ?? Contact::NotSet);
         }
         if (isset($object['notes'])) {
             $this->obj->setNote($object['notes']);

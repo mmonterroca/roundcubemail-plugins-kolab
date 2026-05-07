@@ -1413,7 +1413,7 @@ class tasklist extends rcube_plugin
 
             // set safe recurrence start
             while ($date->format('Y-m-d') >= $today) {
-                switch ($rec['recurrence']['FREQ']) {
+                switch ($rec['recurrence']['FREQ'] ?? '') {
                     case 'DAILY':
                         $date = clone $today_date;
                         $date->sub(new DateInterval('P1D'));

@@ -178,7 +178,7 @@ class kolab_contacts extends rcube_addressbook
 
         // Set readonly and rights flags according to folder permissions
         if ($this->ready) {
-            if ($this->storagefolder->get_owner() == $_SESSION['username']) {
+            if ($this->storagefolder->get_owner() == $rcube->get_user_name()) {
                 $this->readonly = false;
                 $this->rights = 'lrswikxtea';
             } else {
@@ -1376,7 +1376,7 @@ class kolab_contacts extends rcube_addressbook
                     'locality' => $adr['locality'],
                     'code' => $adr['zipcode'],
                     'region' => $adr['region'],
-                    'country' => $adr['country'],
+                    'country' => $adr['country'] ?? null,
                 ];
             }
 
