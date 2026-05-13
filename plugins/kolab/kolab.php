@@ -44,6 +44,7 @@ class kolab extends rcube_plugin
 
         $this->add_hook('startup', [$this, 'startupHook']);
         $this->add_hook('login_after', [$this, 'loginAfterHook']);
+        $this->add_hook('kolab_2fa_password', [$this, 'kolab2faPassword']);
 
         // Load features and let them do the whole work
         foreach ($this->features as $feature_class) {
@@ -112,6 +113,19 @@ class kolab extends rcube_plugin
             }
         }
 
+        return $args;
+    }
+
+    /**
+     * Handler for 'kolab_2fa_password' hook
+     *
+     * Used to exchange the password for an otp token, which allows roundcube to work with 2fa enabled when logging in with username & password.
+     */
+    public function kolab2faPassword($args): array
+    {
+        if ($token = Kolab\Client::retrieveOtpToken($args['user'], $args['pass'], $args['factor'], $args['code'])) {
+            $args['pass'] = $token;
+        }
         return $args;
     }
 }

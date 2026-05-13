@@ -212,6 +212,15 @@ class kolab_2fa extends rcube_plugin
 
                 // accept first successful method
                 if ($this->login_verified) {
+                    $result = $rcmail->plugins->exec_hook('kolab_2fa_password', [
+                        'user'    => $_SESSION['username'],
+                        'pass'   => $rcmail->decrypt($_SESSION['password']),
+                        'factor' => $factor,
+                        'code' => $code,
+                    ]);
+                    if (isset($result['pass'])) {
+                        $_SESSION['password'] = $rcmail->encrypt($result['pass']);
+                    }
                     break;
                 }
             }

@@ -357,6 +357,27 @@ class Client
     }
 
     /**
+     * Exhange username/password & 2fa token for otp token
+     */
+    public static function retrieveOtpToken(string $user, string $pass, $factor, $code): string|null
+    {
+        $post = [
+            'email' => $user,
+            'password' => $pass,
+            'secondfactor' => $code,
+            'mode' => 'fast,otp',
+        ];
+
+        $response = self::request('POST', 'api/auth/login', [], $post);
+
+        if ($response && isset($response->otp)) {
+            return $response->otp;
+        }
+
+        return null;
+    }
+
+    /**
      * Clear all cache entries
      */
     public static function cacheClear()
