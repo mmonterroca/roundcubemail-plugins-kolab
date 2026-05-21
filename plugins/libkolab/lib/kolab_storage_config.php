@@ -452,7 +452,7 @@ class kolab_storage_config
     {
         $result = [];
 
-        foreach ((array) $tag['members'] as $member) {
+        foreach ((array) ($tag['members'] ?? []) as $member) {
             // IMAP URI members
             if ($url = self::parse_member_url($member)) {
                 $folder = $url['folder'];
