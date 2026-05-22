@@ -705,7 +705,7 @@ class libcalendaring_vcalendar implements Iterator
 
                     case 'ATTACH':
                         $params = self::parameters_array($prop);
-                        if (strlen($value) && (preg_match('/^[a-z]+:/', $value) || strtoupper($params['VALUE']) == 'URI')) {
+                        if (strlen($value) && (preg_match('/^[a-z]+:/', $value) || strtoupper($params['VALUE'] ?? '') == 'URI')) {
                             // we only support URI-type of attachments here
                             $alarm['uri'] = $value;
                         }
