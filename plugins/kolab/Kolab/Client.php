@@ -236,6 +236,10 @@ class Client
     {
         $result = [];
 
+        if (in_array('delegation', (array) \rcube::get_instance()->config->get('kolab-disabled-apis'))) {
+            return $result;
+        }
+
         if ($id = self::getUserId()) {
             $response = self::request('GET', "api/v4/users/{$id}/delegators");
 

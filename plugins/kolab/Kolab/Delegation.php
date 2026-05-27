@@ -385,10 +385,6 @@ class Delegation extends Feature
         if ($this->delegators === null) {
             $this->delegators = [];
 
-            if (in_array('delegation', (array) $this->rc->config->get('kolab-disabled-apis'))) {
-                return [];
-            }
-
             foreach (Client::getDelegators() as $delegator) {
                 $this->delegators[$delegator->email] = [
                     'emails' => array_merge([$delegator->email], $delegator->aliases),
