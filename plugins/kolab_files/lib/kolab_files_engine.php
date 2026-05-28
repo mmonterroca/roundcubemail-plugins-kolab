@@ -1068,7 +1068,7 @@ class kolab_files_engine
             $url->setQueryVariables(['method' => 'authenticate', 'version' => self::API_VERSION]);
             $request->setUrl($url);
 
-            $pass = (string) ($conf['pass'] ?? $this->rc->decrypt($_SESSION['password']));
+            $pass = (string) ($conf['pass'] ?? (!empty($_SESSION['password']) ? $this->rc->decrypt($_SESSION['password']) : ''));
             $user = (string) ($conf['user'] ?? $this->rc->user->get_username());
 
             if ($user !== '' && $pass !== '') {

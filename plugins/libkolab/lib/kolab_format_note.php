@@ -43,7 +43,7 @@ class kolab_format_note extends kolab_format
         // set common object properties
         parent::set($object);
 
-        $this->obj->setSummary($object['title']);
+        $this->obj->setSummary($object['title'] ?? null);
         $this->obj->setDescription($object['description'] ?? null);
         $this->obj->setCategories(self::array2vector($object['categories'] ?? null));
 

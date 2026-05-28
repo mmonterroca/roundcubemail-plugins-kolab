@@ -703,7 +703,7 @@ class tasklist extends rcube_plugin
         }
 
         // fix for garbage input
-        if ($rec['description'] == 'null') {
+        if (!isset($rec['description']) || $rec['description'] == 'null') {
             $rec['description'] = '';
         }
 
@@ -767,7 +767,7 @@ class tasklist extends rcube_plugin
         }
 
         $handler = new kolab_attachments_handler();
-        $rec['attachments'] = $handler->attachments_set(self::SESSION_KEY, $rec['id'], $rec['attachments'] ?? []);
+        $rec['attachments'] = $handler->attachments_set(self::SESSION_KEY, $rec['id'] ?? '', $rec['attachments'] ?? []);
 
         // convert link references into simple URIs
         if (array_key_exists('links', $rec)) {
@@ -806,7 +806,7 @@ class tasklist extends rcube_plugin
             $rec['organizer'] = ['name' => $identity['name'], 'email' => $identity['email']];
         }
 
-        if (is_numeric($rec['id']) && $rec['id'] < 0) {
+        if (isset($rec['id']) && is_numeric($rec['id']) && $rec['id'] < 0) {
             unset($rec['id']);
         }
 

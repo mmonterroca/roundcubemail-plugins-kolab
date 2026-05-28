@@ -174,9 +174,9 @@ class kolab_date_recurrence
         $event      = $this->object->to_array();
         $start      = clone $this->start;
         $orig_start = clone $this->start;
-        $interval   = intval($event['recurrence']['INTERVAL'] ?: 1);
+        $interval   = intval(!empty($event['recurrence']['INTERVAL']) ? $event['recurrence']['INTERVAL'] : 1);
 
-        switch ($event['recurrence']['FREQ']) {
+        switch ($event['recurrence']['FREQ'] ?? '') {
             case 'WEEKLY':
                 if (empty($event['recurrence']['BYDAY'])) {
                     return $orig_start;

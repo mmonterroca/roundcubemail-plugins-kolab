@@ -232,7 +232,7 @@ class kolab_contacts_driver
             'fields' => [],
         ];
 
-        if (!empty($options) && ($options['norename'] || $options['protected'])) {
+        if (!empty($options) && ($options['norename'] || !empty($options['protected']))) {
             $foldername = rcube::Q(str_replace($delim, ' &raquo; ', kolab_storage::object_name($folder)));
         } else {
             $foldername = new html_inputfield(['name' => '_name', 'id' => '_name', 'size' => 30]);
@@ -245,7 +245,7 @@ class kolab_contacts_driver
             'id'    => '_name',
         ];
 
-        if (!empty($options) && ($options['norename'] || $options['protected'])) {
+        if (!empty($options) && ($options['norename'] || !empty($options['protected']))) {
             // prevent user from moving folder
             $hidden_fields[] = ['name' => '_parent', 'value' => $path_imap];
         } else {

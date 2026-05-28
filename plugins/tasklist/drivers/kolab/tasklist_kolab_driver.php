@@ -359,7 +359,7 @@ class tasklist_kolab_driver extends tasklist_driver
      */
     public function create_list(&$prop)
     {
-        $prop['type'] = 'task' . ($prop['default'] ? '.default' : '');
+        $prop['type'] = 'task' . (!empty($prop['default']) ? '.default' : '');
         $prop['active'] = true; // activate folder by default
         $prop['subscribed'] = true;
         $folder = kolab_storage::folder_update($prop);
@@ -1408,8 +1408,8 @@ class tasklist_kolab_driver extends tasklist_driver
             $object['due']->_dateonly = true;
         }
 
-        $object['complete'] = $task['complete'] * 100;
-        if ($task['complete'] == 1.0 && empty($task['complete'])) {
+        $object['complete'] = ($task['complete'] ?? 0) * 100;
+        if (isset($task['complete']) && $task['complete'] == 1.0 && empty($task['completed'])) {
             $object['status'] = 'COMPLETED';
         }
 
@@ -1432,7 +1432,7 @@ class tasklist_kolab_driver extends tasklist_driver
         }
 
         // copy recurrence rules if the client didn't submit it (#2713)
-        if (!array_key_exists('recurrence', $object) && $old['recurrence']) {
+        if (!array_key_exists('recurrence', $object) && !empty($old['recurrence'])) {
             $object['recurrence'] = $old['recurrence'];
         }
 
@@ -1756,7 +1756,7 @@ class tasklist_kolab_driver extends tasklist_driver
         // folder name (default field)
         $input_name = new html_inputfield(['name' => 'name', 'id' => 'taskedit-tasklistname', 'size' => 20]);
         $disabled = !empty($options['norename']) || !empty($options['protected']);
-        $fieldprop['name']['value'] = $input_name->show($list['editname'], ['disabled' => $disabled]);
+        $fieldprop['name']['value'] = $input_name->show($list['editname'] ?? '', ['disabled' => $disabled]);
 
         // prevent user from moving folder
         if ($disabled) {
