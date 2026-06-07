@@ -28,6 +28,7 @@ class kolab_2fa extends rcube_plugin
     protected $login_verified = null;
     protected $login_factors = [];
     protected $drivers = [];
+    protected $started = false;
     protected $storage;
 
     /**
@@ -44,6 +45,14 @@ class kolab_2fa extends rcube_plugin
      */
     public function startup($args)
     {
+        // Make sure we do not start more than once, which might be the case
+        // when loading the plugin via another plugin (the kolab plugin).
+        if ($this->started) {
+            return $args;
+        }
+
+        $this->started = true;
+
         $rcmail = rcmail::get_instance();
 
         // register library namespace to autoloader

@@ -7,6 +7,8 @@ namespace Kolab;
  */
 class Client
 {
+    public static $session = [];
+
     protected static $lastError;
 
     protected static $cached_requests = [
@@ -14,32 +16,25 @@ class Client
         'get:api/v4/users/%d/delegators',
     ];
 
-
-    private static function sessionTokenKey(string $scope): string
-    {
-        if ($scope == 'api') {
-            return "kolab_access_token";
-        }
-        return "kolab_access_token_$scope";
-    }
-
     /**
      * Makes a HTTP request to the Cockpit API
      */
-    private static function request(string $method, string $path, array $query = [], array $post = [], string $scope = 'api')
+    private static function request(string $method, string $path, array $query = [], array $post = [])
     {
+        $rcube = \rcube::get_instance();
+
         // Get the response from cache
         if ($cache_key = self::cacheKey($method, $path)) {
             if ($response = self::cacheGet($cache_key)) {
+                $rcube->write_log('kolab', "{$method}: {$path} (from cache)");
                 return $response;
             }
         }
 
-        $rcube = \rcube::get_instance();
-
         $base_uri = $rcube->config->get('kolab_api_url', 'https://' . $_SERVER['HTTP_HOST']);
         $debug = $rcube->config->get('kolab_api_debug');
 
+        $base_uri = rtrim($base_uri, '/') . '/';
         $path = ltrim($path, '/');
 
         $stack = new \GuzzleHttp\HandlerStack();
@@ -52,7 +47,7 @@ class Client
                 \GuzzleHttp\Psr7\Request $request,
                 \GuzzleHttp\Psr7\Response $response = null,
                 $exception = null
-            ) use (&$delay, $path, $scope) {
+            ) use (&$delay) {
                 $code = $response?->getStatusCode();
                 $delay = 0;
 
@@ -66,11 +61,6 @@ class Client
                     return true;
                 }
 
-                // Refresh token and try again
-                if ($code === 401 && $path != 'api/auth/login') {
-                    return self::refreshAccessToken($scope);
-                }
-
                 return false;
             },
             function (int $retries) use ($delay) {
@@ -79,19 +69,26 @@ class Client
         ));
 
         $stack->push(\GuzzleHttp\Middleware::mapRequest(
-            function (\GuzzleHttp\Psr7\Request $request) use ($rcube, $debug, $scope) {
-                if (!str_starts_with($request->getUri()->getPath(), '/api/auth/login')) {
-                    $sessionTokenKey = self::sessionTokenKey($scope);
-                    if (!isset($_SESSION[$sessionTokenKey])) {
-                        if (!self::refreshAccessToken($scope)) {
-                            // Prevent from sending the request if we don't have a valid token
-                            throw new \Exception('Login failed');
-                        }
+            function (\GuzzleHttp\Psr7\Request $request) use ($debug) {
+                $path = ltrim($request->getUri()->getPath(), '/');
+                if (!str_starts_with($path, 'api/auth/')) {
+                    // In case no SSO is used (and if there's no API token yet) a request for configuration is made
+                    // before we have the second factor. Therefore we have to use a lower access level.
+                    // TODO: Using Basic HTTP auth with username+password on this specific end-point
+                    // would be more performant. Why bother with a token that we'll use only once?
+                    $post = [];
+                    if (!isset($_SESSION['kolab_access_token']) && str_starts_with($path, 'api/v4/config/webmail')) {
+                        $post['scope'] = 'config';
                     }
-                    if (isset($_SESSION[$sessionTokenKey])) {
-                        $token = $rcube->decrypt($_SESSION[$sessionTokenKey]);
-                        $request = $request->withHeader('Authorization', 'Bearer ' . $token);
+
+                    $accessToken = self::refreshAccessToken($post);
+
+                    if ($accessToken === null) {
+                        // Prevent from sending the request if we don't have a valid token
+                        throw new \Exception('Login failed');
                     }
+
+                    $request = $request->withHeader('Authorization', 'Bearer ' . $accessToken);
                 }
 
                 if ($debug) {
@@ -120,7 +117,7 @@ class Client
 
         $client = $rcube->get_http_client([
                 'http_errors' => false, // No exceptions from Guzzle on error responses
-                'base_uri' => rtrim($base_uri, '/') . '/',
+                'base_uri' => $base_uri,
                 'handler' => $stack,
                 'verify' => false,
                 'connect_timeout' => 5,
@@ -138,6 +135,7 @@ class Client
 
             $response = $client->request($method, $path, $request);
             $code = $response->getStatusCode();
+
             if ($code == 200) {
                 $json = json_decode((string) $response->getBody());
 
@@ -155,7 +153,13 @@ class Client
                     $body = '';
                 }
 
-                //FIXME this turns a 401 into a 500 error for activesync, but some access denied error would be more appropriate
+                // Some error responses aren't critical
+                // - 403 is normal
+                // - 401 in pre-auth state should not throw
+                if ($code == 403 || ($code == 401 && !$rcube->get_user_id())) {
+                    return null;
+                }
+
                 $rcube->raise_error(self::$lastError . ": {$body}", true, true);
             }
         } catch (\Exception $e) {
@@ -169,35 +173,72 @@ class Client
     /**
      * Get a new access token
      */
-    private static function refreshAccessToken(string $scope): bool
+    private static function refreshAccessToken(array $post = []): ?string
     {
         $rcube = \rcube::get_instance();
-        $username = $rcube->get_user_name();
-        $password = $rcube->get_user_password();
 
-        $post = [
-            'email' => $username,
-            'password' => $password,
-            'mode' => 'fast',
-        ];
-        if ($scope) {
-            $post['scope'] = $scope;
+        $key = 'kolab_access_token';
+        $sessionToken = $_SESSION[$key] ?? self::$session[$key] ?? null;
+        $refreshToken = $_SESSION[$key . '_refresh'] ?? self::$session[$key . '_refresh'] ?? null;
+        $expiresAt = $_SESSION[$key . '_expiresAt'] ?? time();
+        $tokenIdent = $_SESSION[$key . '_ident'] ?? null;
+        $ident = sha1($rcube->get_user_name() . '.' . (!empty($post['scope']) ? $post['scope'] : ''));
+
+        $is_valid = empty($post) && isset($sessionToken) && $tokenIdent === $ident;
+
+        // The token exist and is still valid, do nothing
+        if ($is_valid && $expiresAt > time()) {
+            return $rcube->decrypt($sessionToken);
         }
 
-        $response = self::request('POST', 'api/auth/login', [], $post);
+        // We have a refresh token, so we can get a new token
+        // Note: By default refresh token TTL is much longer than the main token TTL
+        if ($is_valid && isset($refreshToken)) {
+            $post = [
+                'refresh_token' => $rcube->decrypt($refreshToken),
+                'mode' => !empty($_SESSION['kolab_otp']) ? 'fast,otp' : 'fast',
+            ];
 
-        if ($response && isset($response->access_token)) {
-            $sessionTokenKey = self::sessionTokenKey($scope);
-            $_SESSION[$sessionTokenKey] = $rcube->encrypt($response->access_token);
-            $_SESSION['kolab_user_id'] = $response->id ?? null;
+            $response = self::request('POST', 'api/auth/refresh', [], $post);
+        }
+        // No valid tokens yet, lets log in
+        else {
+            $post += [
+                'email' => $rcube->get_user_name(),
+                'password' => $rcube->get_user_password(),
+                'mode' => 'fast',
+            ];
 
-            // This is the best moment to clear the client cache
-            self::cacheClear();
+            if (!isset($post['email']) || !isset($post['password'])) {
+                return null;
+            }
 
-            return true;
+            $response = self::request('POST', 'api/auth/login', [], $post);
         }
 
-        return false;
+        if ($response) {
+            if (isset($response->access_token)) {
+                self::$session[$key] = $_SESSION[$key] = $rcube->encrypt($response->access_token);
+                self::$session[$key . '_ident'] = $_SESSION[$key . '_ident'] = $ident;
+            }
+            if (isset($response->refresh_token)) {
+                self::$session[$key . '_refresh'] = $_SESSION[$key . '_refresh'] = $rcube->encrypt($response->refresh_token);
+            }
+            if (isset($response->expires_in)) {
+                self::$session[$key . '_expiresAt'] = $_SESSION[$key . '_expiresAt'] = time() + $response->expires_in - 10;
+            }
+            if (isset($response->id)) {
+                self::$session['kolab_user_id'] = $_SESSION['kolab_user_id'] = $response->id;
+            }
+            if (isset($response->otp)) {
+                $_SESSION['password'] = $rcube->encrypt($response->otp);
+                self::$session['kolab_otp'] = $_SESSION['kolab_otp'] = true;
+            }
+
+            return $response->access_token ?? null;
+        }
+
+        return null;
     }
 
     /**
@@ -272,12 +313,24 @@ class Client
     {
         $rcube = \rcube::get_instance();
 
-        if ($rcube->get_user_name() && $rcube->get_user_password()) {
-            $response = self::request('GET', 'api/v4/config/webmail', [], [], 'config');
+        $username = $rcube->get_user_name();
+        $password = $rcube->get_user_password();
 
-            if ($response) {
-                return (array) $response;
-            }
+        if (empty($username) && empty($password)) {
+            return [];
+        }
+
+        $key = 'kolab_client_' . sha1($username . date('Y-m-d H:i'));
+
+        // By "caching" this data in session we skip about 5 API requests on user logon.
+        if (isset($_SESSION[$key])) {
+            return $_SESSION[$key];
+        }
+
+        $response = self::request('GET', 'api/v4/config/webmail', [], []);
+
+        if ($response) {
+            return self::$session[$key] = (array) $response;
         }
 
         return [];
@@ -289,7 +342,7 @@ class Client
     private static function getUserId()
     {
         if (empty($_SESSION['kolab_user_id'])) {
-            self::refreshAccessToken('api');
+            self::refreshAccessToken();
             /*
             $response = self::request('GET', 'api/auth/info');
 
@@ -363,7 +416,7 @@ class Client
     /**
      * Exhange username/password & 2fa token for otp token
      */
-    public static function retrieveOtpToken(string $user, string $pass, $factor, $code): string|null
+    private static function retrieveOtpToken(string $user, string $pass, $code): string|null
     {
         $post = [
             'email' => $user,
@@ -372,10 +425,8 @@ class Client
             'mode' => 'fast,otp',
         ];
 
-        $response = self::request('POST', 'api/auth/login', [], $post);
-
-        if ($response && isset($response->otp)) {
-            return $response->otp;
+        if (self::refreshAccessToken($post)) {
+            return \rcube::get_instance()->decrypt($_SESSION['password']);
         }
 
         return null;
@@ -439,7 +490,7 @@ class Client
     {
         $rcube = \rcube::get_instance();
 
-        if (empty($rcube->user?->ID)) {
+        if (!$rcube->get_user_id()) {
             return null;
         }
 
@@ -449,5 +500,88 @@ class Client
         }
 
         return null;
+    }
+
+    /**
+     * Init the client, register hooks
+     */
+    public static function init($plugin): void
+    {
+        // Note: Most of this code exists because we want to support non-SSO login with 2FA
+        // We should really make SSO obligatory and automatic (when we can make it fully functional)
+        $callback = static function ($args) {
+            static $refreshed;
+
+            // The OTP token for 2FA users need to be refreshed.
+            if (!empty($_SESSION['kolab_access_token_refresh']) && !empty($_SESSION['kolab_otp'])) {
+                if ($refreshed === null) {
+                    $refreshed = self::refreshAccessToken() !== null;
+                }
+
+                if ($refreshed) {
+                    $rcube = \rcube::get_instance();
+                    if (isset($args['smtp_pass'])) {
+                        // smtp_connect
+                        $args['smtp_pass'] = $rcube->decrypt($_SESSION['password']);
+                    } elseif (isset($args['password'])) {
+                        // managesieve_connect
+                        $args['password'] = $rcube->decrypt($_SESSION['password']);
+                    } elseif (isset($args['user'])) {
+                        // storage_connect
+                        $args['pass'] = $rcube->decrypt($_SESSION['password']);
+                    } elseif (!empty($args['request'])) {
+                        // chwala_authenticate and dav_connect
+                        $args['request']->setAuth($args['request']->getAuth()['user'], $rcube->decrypt($_SESSION['password']));
+                    }
+                }
+            }
+
+            return $args;
+        };
+
+        // $plugin->add_hook('refresh', $callback);
+        // $plugin->add_hook('keep-alive', $callback);
+        $plugin->add_hook('smtp_connect', $callback);
+        $plugin->add_hook('storage_connect', $callback);
+        $plugin->add_hook('managesieve_connect', $callback);
+        $plugin->add_hook('dav_connect', $callback);
+        // TODO: For chwala we need to make sure Chwala's session lifetime is
+        // not more than the token lifetime
+        $plugin->add_hook('chwala_authenticate', $callback);
+
+        $plugin->add_hook('startup', static function ($args) {
+            // For the 2FA logon step we have to use user credentials from the session
+            // to get the configuration and be able to enable the kolab_2fa plugin
+            if ($args['task'] == 'login' && !empty($_SESSION['kolab_2fa_factors'])) {
+                // note: password is already set in session
+                \rcube::get_instance()->user->data = ['username' => $_SESSION['username']];
+            }
+        });
+
+        $plugin->add_hook('kolab_2fa_password', static function ($args) {
+            // Used to exchange the password for an otp token, which allows roundcube to work
+            // with 2fa enabled when logging in with username & password (instead of SSO).
+            if ($token = self::retrieveOtpToken($args['user'], $args['pass'], $args['code'])) {
+                $args['pass'] = $token;
+            }
+
+            return $args;
+        });
+
+        $callback = static function ($args) {
+            // This is the best moment to clear the client cache
+            // FIXME: Is it? The hook does not exist in syncroton
+            self::cacheClear();
+
+            // Put any API tokens (back) into session - it got regenerated in meantime
+            foreach (self::$session as $key => $val) {
+                $_SESSION[$key] = $val;
+            }
+
+            return $args;
+        };
+
+        $plugin->add_hook('login_after', $callback);
+        $plugin->add_hook('send_page', $callback);
     }
 }

@@ -8,6 +8,7 @@ namespace Kolab;
 class Configuration extends Feature
 {
     private $done = false;
+    private $startupArgs = [];
 
     /**
      * Feature initialization
@@ -65,10 +66,13 @@ class Configuration extends Feature
                             // Depending on whether we load the kolab_2fa plugin from startup hook
                             // or other (in logon process or in settings) we might need to invoke its
                             // startup initialization code
-                            if ($loaded && $plugin == 'kolab_2fa' && $this->rc->task != 'settings') {
+                            if ($loaded && $plugin == 'kolab_2fa') {
                                 /** @var \kolab_2fa $kolab_2fa */
                                 $kolab_2fa = $this->rc->plugins->get_plugin($plugin);
-                                $kolab_2fa->startup(['task' => $this->rc->task ?? '', 'action' => $this->rc->action ?? '']);
+                                $this->startupArgs = $kolab_2fa->startup([
+                                    'task' => $this->rc->task ?? '',
+                                    'action' => $this->rc->action ?? '',
+                                ]);
                             }
                         }
                     }
@@ -181,14 +185,8 @@ class Configuration extends Feature
     {
         // For Kolab Syncroton we have to use the 'ready' hook.
         if ($args['task'] != 'syncroton') {
-            // For the 2FA logon step we have to use user credentials from the session
-            // to get the configuration and be able to enable the kolab_2fa plugin
-            if ($args['task'] == 'login' && !empty($_SESSION['kolab_2fa_factors'])) {
-                // note: password is already set in session
-                $this->rc->user->data = ['username' => $_SESSION['username']];
-            }
-
             $this->applyConfiguration($this->getConfig());
+            $args = $this->startupArgs + $args;
         }
 
         return $args;

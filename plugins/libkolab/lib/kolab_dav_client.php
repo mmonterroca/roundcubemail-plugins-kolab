@@ -108,6 +108,9 @@ class kolab_dav_client
                 $request->setHeader($headers);
             }
 
+            // Allow plugins to modify the request
+            $this->rc->plugins->exec_hook('dav_connect', ['request' => $request]);
+
             if ($debug) {
                 rcube::write_log('dav', "C: {$method}: " . (string) $request->getUrl()
                      . "\n" . $this->debugBody($body, $request->getHeaders()));
