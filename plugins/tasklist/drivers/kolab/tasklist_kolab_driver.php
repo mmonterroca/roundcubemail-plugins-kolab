@@ -201,10 +201,10 @@ class tasklist_kolab_driver extends tasklist_driver
             do {
                 array_pop($imap_path);
                 $parent_id = kolab_storage::folder_id(implode($delim, $imap_path));
-            } while (count($imap_path) > 1 && !$this->folders[$parent_id]);
+            } while (count($imap_path) > 1 && !isset($this->folders[$parent_id]));
 
             // restore "real" parent ID
-            if ($parent_id && !$this->folders[$parent_id]) {
+            if ($parent_id && !isset($this->folders[$parent_id])) {
                 $parent_id = kolab_storage::folder_id($folder->get_parent());
             }
 

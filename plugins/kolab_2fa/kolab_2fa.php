@@ -324,7 +324,7 @@ class kolab_2fa extends rcube_plugin
         $out .= $table->show();
 
         // add submit button
-        if (rcube_utils::get_boolean($attrib['submit'])) {
+        if (rcube_utils::get_boolean($attrib['submit'] ?? '')) {
             $out .= html::p(
                 'formbuttons',
                 html::tag('button', [

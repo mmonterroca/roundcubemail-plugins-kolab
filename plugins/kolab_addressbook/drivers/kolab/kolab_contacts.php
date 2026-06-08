@@ -1375,7 +1375,7 @@ class kolab_contacts extends rcube_addressbook
                     'street' => $adr['street'],
                     'locality' => $adr['locality'],
                     'code' => $adr['zipcode'],
-                    'region' => $adr['region'],
+                    'region' => $adr['region'] ?? null,
                     'country' => $adr['country'] ?? null,
                 ];
             }
