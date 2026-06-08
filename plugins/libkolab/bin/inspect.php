@@ -45,7 +45,7 @@ $opts = rcube_utils::get_opt([
 $operation = $opts[0];
 $user = $opts['username'];
 $password = $opts['password'];
-$verbose = $opts['verbose'];
+$verbose = $opts['verbose'] ?? false;
 
 $rc = rcmail::get_instance();
 
@@ -58,27 +58,60 @@ if ($rc->config->get_error() || $rc->db->is_error()) {
     rcmail_fatal_error();
 }
 
-// Login
+// Run plugin startup (loads plugin configuration)
+$startup = $rc->plugins->exec_hook('startup', ['task' => 'cli', 'action' => 'cli']);
+
+// Run authentication hook to load per user config
 $auth = $rc->plugins->exec_hook('authenticate', [
     'host'  => $rc->autoselect_host(),
     'user'  => $user,
     'pass'  => $password,
     'valid' => true,
     'error' => null,
-    'cookiecheck' => true,
+    'cookiecheck' => false,
 ]);
 
-if ($auth['valid'] && !$auth['abort']
-    && $rc->login($auth['user'], $auth['pass'], $auth['host'], $auth['cookiecheck'])) {
-    print("Logged in");
+if (!$auth['valid'] || $auth['abort']) {
+    print("Authentication failed\n");
+    rcmail_fatal_error();
 }
 
-// Run plugin startup
-$startup = $rc->plugins->exec_hook('startup', ['task' => 'cli', 'action' => 'cli']);
+// Login to IMAP
+if (!$rc->login($auth['user'], $auth['pass'], $auth['host'], $auth['cookiecheck'])) {
+    print("Login failed\n");
+    rcmail_fatal_error();
+}
 
 if ($operation == "dumpconfig") {
-    var_export($rc->config);
+    var_export($rc->config->all());
 }
 if ($operation == "dumpfolders") {
-    # TODO
+    $storage = $rc->get_storage();
+    print("IMAP Folders:\n");
+    $typedata = kolab_storage::folders_typedata();
+    foreach ($storage->list_folders() as $folder) {
+        $type = $typedata[$folder] ?? null;
+        print(" " . kolab_storage::object_prettyname($folder) . ($type ? " [$type]" : null));
+        print("\n");
+    }
+    print("\n");
+
+    if ($rc->config->get('calendar_driver') == 'caldav') {
+        print("Caldav Calendars:\n");
+        $davUrl = $rc->config->get('calendar_caldav_server');
+        $dav = new kolab_storage_dav($davUrl);
+        foreach ($dav->get_folders("event") as $folder) {
+            print(" " . $folder->get_name() . "\n");
+        }
+        print("\n");
+    }
+    if ($rc->config->get('kolab_addressbook_driver') == 'carddav') {
+        print("Caldav Addressbooks:\n");
+        $davUrl = $rc->config->get('kolab_addressbook_carddav_server');
+        $dav = new kolab_storage_dav($davUrl);
+        foreach ($dav->get_folders("contact") as $folder) {
+            print(" " . $folder->get_name() . "\n");
+        }
+        print("\n");
+    }
 }
