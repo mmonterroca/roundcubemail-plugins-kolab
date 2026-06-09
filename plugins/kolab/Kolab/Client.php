@@ -31,7 +31,7 @@ class Client
             }
         }
 
-        $base_uri = $rcube->config->get('kolab_api_url', 'https://' . $_SERVER['HTTP_HOST']);
+        $base_uri = $rcube->config->get('kolab_api_url', 'https://' . ($_SERVER['HTTP_HOST'] ?? null));
         $debug = $rcube->config->get('kolab_api_debug');
 
         $base_uri = rtrim($base_uri, '/') . '/';
