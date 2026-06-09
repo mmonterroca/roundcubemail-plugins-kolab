@@ -51,10 +51,26 @@ class kolab_addressbook extends rcube_plugin
     {
         $this->rc = rcmail::get_instance();
 
-        // load required plugin
-        $this->require_plugin('libkolab');
-
         $this->load_config();
+
+        if ($this->rc->task != 'login') {
+            // default startup routine
+            $this->add_hook('startup', [$this, 'startup']);
+        }
+        if ($this->rc->task == 'cli') {
+            // health check in CLI
+            $this->add_hook('health_check', [$this, 'health_check']);
+        }
+    }
+
+    /**
+     * Helper method to load the backend driver according to local config
+     */
+    private function load_driver()
+    {
+        if (!empty($this->driver)) {
+            return;
+        }
 
         $driver       = $this->rc->config->get('kolab_addressbook_driver') ?: 'kolab';
         $driver_class = "{$driver}_contacts_driver";
@@ -63,6 +79,32 @@ class kolab_addressbook extends rcube_plugin
         require_once dirname(__FILE__) . "/drivers/{$driver}/{$driver}_contacts.php";
 
         $this->driver = new $driver_class($this);
+    }
+
+    /**
+     * Health check action handler
+     */
+    public function health_check($args)
+    {
+        $this->load_driver();
+        if (method_exists($this->driver, 'healthcheck')) {
+            $args['checks']['Contacts'] = function ($opts) {
+                return $this->driver->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
+            };
+        }
+
+        return $args;
+    }
+
+    /**
+     * Startup hook
+     */
+    public function startup($args)
+    {
+        // load required plugin
+        $this->require_plugin('libkolab');
+
+        $this->load_driver();
 
         // register hooks
         $this->add_hook('addressbooks_list', [$this, 'address_sources']);
@@ -114,8 +156,6 @@ class kolab_addressbook extends rcube_plugin
             $this->add_texts('localization');
             $this->add_hook('preferences_list', [$this, 'prefs_list']);
             $this->add_hook('preferences_save', [$this, 'prefs_save']);
-        } elseif ($this->rc->task == 'cli') {
-            $this->add_hook('health_check', [$this, 'health_check']);
         }
 
         if ($this->driver instanceof kolab_contacts_driver) {
@@ -123,20 +163,6 @@ class kolab_addressbook extends rcube_plugin
             $this->add_hook('folder_rename', [$this, 'prefs_folder_rename']);
             $this->add_hook('folder_update', [$this, 'prefs_folder_update']);
         }
-    }
-
-    /**
-     * Health check action handler
-     */
-    public function health_check($args)
-    {
-        if (method_exists($this->driver, 'healthcheck')) {
-            $args['checks']['Contacts'] = function ($opts) {
-                return $this->driver->healthcheck($opts['user'] ?? '', $opts['pass'] ?? '');
-            };
-        }
-
-        return $args;
     }
 
     /**
