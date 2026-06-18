@@ -160,6 +160,22 @@ class Client
                     return null;
                 }
 
+                // We can't refresh the token anymore, kill session, log the user out
+                if ($code == 401 && $rcube instanceof \rcmail && $path == 'api/auth/refresh') {
+                    $rcube->kill_session();
+
+                    if ($rcube->output->ajax_call || $rcube->output->get_env('framed')) {
+                        $rcube->output->command('session_error', $rcube->url(['_err' => 'session']));
+                        $rcube->output->send('iframe'); // exit
+                    }
+
+                    http_response_code(401);
+                    $rcube->output->reset();
+                    $rcube->set_task('login');
+                    $rcube->output->send('login'); // exit
+                }
+
+                // FIXME: Still not sure we should trigger fatal errors here
                 $rcube->raise_error(self::$lastError . ": {$body}", true, true);
             }
         } catch (\Exception $e) {

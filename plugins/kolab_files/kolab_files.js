@@ -286,7 +286,7 @@ function kolab_files_token_refresh(data)
 {
   var i, win, env = data && data.response ? data.response.env : {};
 
-  if (!env.files_token || rcmail.env.files_token == env.files_token) {
+  if (!env || !env.files_token || rcmail.env.files_token == env.files_token) {
     return;
   }
 
