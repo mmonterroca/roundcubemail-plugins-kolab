@@ -137,7 +137,7 @@ class Client
             $code = $response->getStatusCode();
 
             if ($code == 200) {
-                $json = json_decode((string) $response->getBody());
+                $json = json_decode((string) $response->getBody(), false, 8, \JSON_THROW_ON_ERROR);
 
                 if ($cache_key) {
                     self::cacheSet($cache_key, $json);
@@ -210,8 +210,14 @@ class Client
         // We have a refresh token, so we can get a new token
         // Note: By default refresh token TTL is much longer than the main token TTL
         if ($is_valid && isset($refreshToken)) {
+            $token = $rcube->decrypt($refreshToken);
+            if ($token === false) {
+                $rcube->raise_error("Failed to decrypt the Kolab API refresh token", true, false);
+                return null;
+            }
+
             $post = [
-                'refresh_token' => $rcube->decrypt($refreshToken),
+                'refresh_token' => $token,
                 'mode' => !empty($_SESSION['kolab_otp']) ? 'fast,otp' : 'fast',
             ];
 
