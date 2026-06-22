@@ -215,7 +215,9 @@ class Client
                 'mode' => !empty($_SESSION['kolab_otp']) ? 'fast,otp' : 'fast',
             ];
 
-            $response = self::request('POST', 'api/auth/refresh', [], $post);
+            // The query parameters are useful for tracing requests, but are not required for the refresh
+            $query = ['email' => $rcube->get_user_name(), 'session' => $rcube->get_secure_url_token()];
+            $response = self::request('POST', 'api/auth/refresh', $query, $post);
         }
         // No valid tokens yet, lets log in
         else {
