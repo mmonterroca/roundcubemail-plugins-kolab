@@ -175,8 +175,9 @@ class Client
                     $rcube->output->send('login'); // exit
                 }
 
-                // FIXME: Still not sure we should trigger fatal errors here
-                $rcube->raise_error(self::$lastError . ": {$body}", true, true);
+                // Do not throw an exception here because it will lead to webmail users getting permanently stranded on an error 500 page.
+                // Instead allow the roundcube error handling to redirect the user to the login page.
+                $rcube->raise_error(self::$lastError . ": {$body}", true, false);
             }
         } catch (\Exception $e) {
             if ($e->getMessage() != 'Login failed') {
