@@ -77,7 +77,7 @@ class Client
                     // TODO: Using Basic HTTP auth with username+password on this specific end-point
                     // would be more performant. Why bother with a token that we'll use only once?
                     $post = [];
-                    if (!isset($_SESSION['kolab_access_token']) && str_starts_with($path, 'api/v4/config/webmail')) {
+                    if (str_starts_with($path, 'api/v4/config/webmail')) {
                         $post['scope'] = 'config';
                     }
 
@@ -140,6 +140,10 @@ class Client
                 $json = json_decode((string) $response->getBody(), false, 8, \JSON_THROW_ON_ERROR);
 
                 if ($cache_key) {
+                    // TODO: When logging into Roundcube initially we do not have the user ID
+                    // yet, so cacheSet() will do nothing, even though we already authenticated to the API
+                    // We could consider getting the user ID and setting e.g. $_SESSION['user_id'] to
+                    // workaround that. But would this cache antry anyway be reset on after_login?
                     self::cacheSet($cache_key, $json);
                 }
 
@@ -200,8 +204,14 @@ class Client
         $expiresAt = $_SESSION[$key . '_expiresAt'] ?? time();
         $tokenIdent = $_SESSION[$key . '_ident'] ?? null;
         $ident = sha1($rcube->get_user_name() . '.' . (!empty($post['scope']) ? $post['scope'] : ''));
+        $identNoScope = sha1($rcube->get_user_name() . '.');
 
-        $is_valid = empty($post) && isset($sessionToken) && $tokenIdent === $ident;
+        // Existing token eligibility check:
+        // - This token must have the requested scope or have no scope
+        // - This request has no other arguments than scope
+        $is_valid = isset($sessionToken)
+            && ($tokenIdent === $ident || $tokenIdent === $identNoScope)
+            && count(array_filter($post, fn ($k) => $k !== 'scope', \ARRAY_FILTER_USE_KEY)) === 0;
 
         // The token exist and is still valid, do nothing
         if ($is_valid && $expiresAt > time()) {
@@ -345,17 +355,29 @@ class Client
             return [];
         }
 
-        $key = 'kolab_client_' . sha1($username . date('Y-m-d H:i'));
-
-        // By "caching" this data in session we skip about 5 API requests on user logon.
-        if (isset($_SESSION[$key])) {
-            return $_SESSION[$key];
+        // To speed up the logon process that requires a few config requests
+        // we cache the config in session for 1 minute
+        $ckey = 'kolab_client_config';
+        if (!empty($_SESSION[$ckey]) && $_SESSION[$ckey]['user'] === $username) {
+            if ($_SESSION[$ckey]['ts'] < time() - 60) {
+                $_SESSION[$ckey] = false;
+            } else {
+                return $_SESSION[$ckey]['config'];
+            }
         }
 
         $response = self::request('GET', 'api/v4/config/webmail', [], []);
 
         if ($response) {
-            return self::$session[$key] = (array) $response;
+            if (!isset($_SESSION[$ckey]) || (!empty($_SESSION[$ckey]) && $_SESSION[$ckey]['user'] !== $username)) {
+                $_SESSION[$ckey] = [
+                    'user' => $username,
+                    'config' => (array) $response,
+                    'ts' => time(),
+                ];
+            }
+
+            return (array) $response;
         }
 
         return [];
