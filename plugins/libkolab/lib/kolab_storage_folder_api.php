@@ -311,7 +311,7 @@ abstract class kolab_storage_folder_api
      */
     public function get_myrights()
     {
-        $rights = $this->info['rights'];
+        $rights = $this->info['rights'] ?? null;
 
         if (!is_array($rights)) {
             $rights = $this->imap->my_rights($this->name);
