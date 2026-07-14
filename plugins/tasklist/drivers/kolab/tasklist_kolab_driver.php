@@ -626,9 +626,6 @@ class tasklist_kolab_driver extends tasklist_driver
             }
         }
 
-        // avoid session race conditions that will loose temporary subscriptions
-        $this->plugin->rc->session->nowrite = true;
-
         return $counts;
     }
 
@@ -699,9 +696,6 @@ class tasklist_kolab_driver extends tasklist_driver
         foreach (array_keys($results) as $idx) {
             $results[$idx] = $this->_to_rcube_task($results[$idx], $results[$idx]['list_id']);
         }
-
-        // avoid session race conditions that will loose temporary subscriptions
-        $this->plugin->rc->session->nowrite = true;
 
         return $results;
     }
