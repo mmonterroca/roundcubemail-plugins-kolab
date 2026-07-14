@@ -1585,9 +1585,6 @@ $("#rcmfd_new_category").keypress(function(event) {
      */
     public function count_events()
     {
-        // don't update session on these requests (avoiding race conditions)
-        $this->rc->session->nowrite = true;
-
         $start  = rcube_utils::get_input_value('start', rcube_utils::INPUT_GET);
         $source = rcube_utils::get_input_value('source', rcube_utils::INPUT_GET);
         $end    = rcube_utils::get_input_value('end', rcube_utils::INPUT_GET);

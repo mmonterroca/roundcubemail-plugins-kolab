@@ -412,9 +412,6 @@ class kolab_calendar extends kolab_storage_folder_api
         $config = kolab_storage_config::get_instance();
         $config->apply_links($events);
 
-        // avoid session race conditions that will loose temporary subscriptions
-        $this->cal->rc->session->nowrite = true;
-
         return $events;
     }
 
