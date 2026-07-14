@@ -101,11 +101,6 @@ file_filter = plugins/kolab_notes/localization/<lang>.inc
 source_file = plugins/kolab_notes/localization/en_US.inc
 source_lang = en_US
 
-[kolab.kolab_sso]
-file_filter = plugins/kolab_sso/localization/<lang>.inc
-source_file = plugins/kolab_sso/localization/en_US.inc
-source_lang = en_US
-
 [kolab.kolab_tags]
 file_filter = plugins/kolab_tags/localization/<lang>.inc
 source_file = plugins/kolab_tags/localization/en_US.inc
