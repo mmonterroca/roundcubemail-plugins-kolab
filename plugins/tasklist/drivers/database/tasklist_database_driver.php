@@ -91,7 +91,7 @@ class tasklist_database_driver extends tasklist_driver
     /**
      * Get a list of available tasks lists from this source
      */
-    public function get_lists($filter = 0)
+    public function get_lists($filter = 0, &$tree = null)
     {
         // attempt to create a default list for this user
         if (empty($this->lists)) {

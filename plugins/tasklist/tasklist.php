@@ -665,7 +665,7 @@ class tasklist extends rcube_plugin
                 $date_str .= $m[1] . $m[2] . $m[3];
                 $raw = preg_replace([$date_pattern, '/^(' . implode('|', $fillwords) . ')\s*/i'], '', $raw);
                 // add year to date string
-                if ($m[1] && !$m[3]) {
+                if ($m[1] && empty($m[3])) {
                     $date_str .= date('Y');
                 }
             }

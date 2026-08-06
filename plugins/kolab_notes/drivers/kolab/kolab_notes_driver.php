@@ -450,6 +450,8 @@ class kolab_notes_driver
         // query Kolab storage
         $query = [];
 
+        $search = (string) $search;
+
         // full text search (only works with cache enabled)
         if (strlen($search)) {
             $words = array_filter(rcube_utils::normalize_string(mb_strtolower($search), true));

@@ -249,11 +249,6 @@ class libkolab extends rcube_plugin
         if (!empty(self::$http_requests[$key])) {
             $request = self::$http_requests[$key];
         } else {
-            // load HTTP_Request2 (support both composer-installed and system-installed package)
-            if (!class_exists('HTTP_Request2')) {
-                require_once 'HTTP/Request2.php';
-            }
-
             try {
                 $request = new HTTP_Request2();
                 $request->setConfig($http_config);

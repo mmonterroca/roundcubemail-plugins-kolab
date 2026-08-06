@@ -52,7 +52,7 @@ class HealthCheck extends Feature
             }
 
             $config = [];
-            include $file;
+            include $file; // @phpstan-ignore-line
 
             $url = $config['fileapi_wopi_office'] ?? ''; // @phpstan-ignore-line
 

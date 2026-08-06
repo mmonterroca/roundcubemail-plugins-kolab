@@ -142,7 +142,7 @@ class tasklist_caldav_driver extends tasklist_driver
      *
      * @param int    $filter Bitmask defining filter criterias.
      *                       See FILTER_* constants for possible values.
-     * @param ?array $tree
+     * @param kolab_storage_folder_virtual|bool|null $tree Folders tree
      *
      * @return array
      */
@@ -1068,7 +1068,7 @@ class tasklist_caldav_driver extends tasklist_driver
     /**
      * Extract uid + list identifiers from the given input
      *
-     * @param array|string $prop Array or a string with task identifier(s)
+     * @param array $prop Array or a string with task identifier(s)
      */
     private function _parse_id(&$prop)
     {

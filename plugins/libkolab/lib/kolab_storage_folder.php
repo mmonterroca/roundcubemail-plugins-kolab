@@ -1093,13 +1093,15 @@ class kolab_storage_folder extends kolab_storage_folder_api
         // @phpstan-ignore-next-line
         elseif ($is_file) {
             // use common temp dir
-            $body_file = tempnam($temp_dir, 'rcmMsg');
+            $body_file = tempnam($temp_dir, 'rcmMsg') ?: '';
 
-            if (PEAR::isError($mime_result = $mime->saveMessageBody($body_file))) {
+            if ($body_file === '' || PEAR::isError($mime_result = $mime->saveMessageBody($body_file))) {
                 rcube::raise_error(
-                    ['code' => 650, 'type' => 'php',
-                    'file' => __FILE__, 'line' => __LINE__,
-                    'message' => "Could not create message: " . $mime_result->getMessage()],
+                    [
+                    'code' => 650, 'file' => __FILE__, 'line' => __LINE__,
+                    'message' => 'Could not create message: '
+                        . (isset($mime_result) ? $mime_result->getMessage() : 'tempnam() failure'),
+                    ],
                     true,
                     false
                 );

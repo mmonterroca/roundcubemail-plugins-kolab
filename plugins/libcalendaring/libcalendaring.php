@@ -533,10 +533,10 @@ class libcalendaring extends rcube_plugin
 
             // return zero value nevertheless
             return [
-                $seg[1] ?? null,
-                $m[1] . ($seg[2] ?? ''),
-                $m[1] . ($seg[1] ?? '') . ($seg[2] ?? ''),
-                $m[1] . $prefix . ($seg[1] ?? '') . ($seg[2] ?? ''),
+                $seg[1],
+                $m[1] . $seg[2],
+                $m[1] . $seg[1] . $seg[2],
+                $m[1] . $prefix . $seg[1] . $seg[2],
             ];
         }
 

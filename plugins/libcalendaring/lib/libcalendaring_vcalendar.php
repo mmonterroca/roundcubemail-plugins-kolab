@@ -420,7 +420,7 @@ class libcalendaring_vcalendar implements Iterator
         foreach (['CREATED' => 'created', 'LAST-MODIFIED' => 'changed', 'DTSTAMP' => 'changed'] as $attr => $field) {
             try {
                 if (empty($event[$field]) && !empty($ve->{$attr})) {
-                    $event[$field] = $ve->{$attr}->getDateTime();
+                    $event[$field] = $ve->{$attr}->getDateTime(); // @phpstan-ignore-line
                 }
             } catch (Exception $e) {
             }
@@ -1417,7 +1417,7 @@ class libcalendaring_vcalendar implements Iterator
      * Returns a VTIMEZONE component for a Olson timezone identifier
      * with daylight transitions covering the given date range.
      *
-     * @param string $tzid Timezone ID as used in PHP's Date functions
+     * @param DateTimeZone|string $tzid Timezone ID as used in PHP's Date functions
      * @param int    $from Unix timestamp with first date/time in this timezone
      * @param int    $to   Unix timestap with last date/time in this timezone
      * @param VObject\Component\VCalendar $cal Optional VCalendar component
@@ -1449,7 +1449,7 @@ class libcalendaring_vcalendar implements Iterator
             $tz = $tzid;
         }
 
-        if (empty($tz) || !$tz instanceof DateTimeZone) {
+        if (empty($tz)) {
             return false;
         }
 

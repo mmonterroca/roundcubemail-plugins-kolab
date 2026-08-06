@@ -166,9 +166,9 @@ class tasklist_kolab_driver extends tasklist_driver
     /**
      * Get a list of available task lists from this source
      *
-     * @param int        $filter Bitmask defining filter criterias.
-     *                           See FILTER_* constants for possible values.
-     * @param array|null $tree   Folders tree
+     * @param int $filter Bitmask defining filter criterias.
+     *                    See FILTER_* constants for possible values.
+     * @param kolab_storage_folder_virtual|null $tree Folders tree
      */
     public function get_lists($filter = 0, &$tree = null)
     {
@@ -186,6 +186,7 @@ class tasklist_kolab_driver extends tasklist_driver
 
         // include virtual folders for a full folder tree
         if (!is_null($tree)) {
+            $tree = null;
             $folders = kolab_storage::folder_hierarchy($folders, $tree);
         }
 
@@ -958,7 +959,7 @@ class tasklist_kolab_driver extends tasklist_driver
                     }
                 }
                 // map property keys names
-                if (is_array($prop_keymaps[$change['property']])) {
+                if (!empty($prop_keymaps[$change['property']])) {
                     foreach ($prop_keymaps[$change['property']] as $k => $dest) {
                         if (is_array($change['old']) && array_key_exists($k, $change['old'])) {
                             $change['old'][$dest] = $change['old'][$k];
@@ -1233,7 +1234,7 @@ class tasklist_kolab_driver extends tasklist_driver
     /**
      * Extract uid + list identifiers from the given input
      *
-     * @param array|string $prop Array or string with task identifier(s)
+     * @param array $prop Array or string with task identifier(s)
      */
     private function _parse_id(&$prop)
     {
@@ -1300,7 +1301,7 @@ class tasklist_kolab_driver extends tasklist_driver
         ];
 
         // we can sometimes skip this expensive operation
-        if ($all && !array_key_exists('links', $task)) {
+        if ($all && $task['links'] === null) {
             $task['links'] = $this->get_links($task['uid']);
         }
 

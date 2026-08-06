@@ -856,7 +856,7 @@ class kolab_storage
      * @param string $mbox       Optional name pattern
      * @param string $filter     Data type to list folders for (contact,event,task,journal,file,note,mail,configuration)
      * @param bool   $subscribed Enable to return subscribed folders only (null to use configured subscription mode)
-     * @param array  $folderdata Will be filled with folder-types data
+     * @param array|bool $folderdata Will be filled with folder-types data, or False on failure
      * @param bool   $abortOnError Abort on error
      *
      * @return array List of folders
@@ -1579,7 +1579,7 @@ class kolab_storage
      * @param array  $user       User entry from LDAP
      * @param string $type       Data type to list folders for (contact,event,task,journal,file,note,mail,configuration)
      * @param int    $subscribed 1 - subscribed folders only, 0 - all folders, 2 - all non-active
-     * @param array  $folderdata Will be filled with folder-types data
+     * @param array|bool $folderdata Will be filled with folder-types data, or False on failure
      *
      * @return array List of folders
      */

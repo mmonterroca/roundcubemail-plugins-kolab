@@ -67,8 +67,8 @@ class Configuration extends Feature
                             // or other (in logon process or in settings) we might need to invoke its
                             // startup initialization code
                             if ($loaded && $plugin == 'kolab_2fa') {
-                                /** @var \kolab_2fa $kolab_2fa */
                                 $kolab_2fa = $this->rc->plugins->get_plugin($plugin);
+                                // @phpstan-ignore-next-line
                                 $this->startupArgs = $kolab_2fa->startup([
                                     'task' => $this->rc->task ?? '',
                                     'action' => $this->rc->action ?? '',

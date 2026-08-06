@@ -177,7 +177,7 @@ class tasklist_ui
         }
 
         // walk folder tree
-        // @phpstan-ignore-next-line FIXME: does it make sense?
+        // @phpstan-ignore-next-line
         if (is_object($tree)) {
             $html = $this->list_tree_html($tree, $lists, $jsenv, $attrib);
         } else {

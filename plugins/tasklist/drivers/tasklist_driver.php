@@ -93,8 +93,9 @@ abstract class tasklist_driver
      * Get a list of available task lists from this source
      * @param int $filter Bitmask defining filter criterias.
      *                    See FILTER_* constants for possible values.
+     * @param kolab_storage_folder_virtual|bool|null $tree Folders tree
      */
-    abstract public function get_lists($filter = 0);
+    abstract public function get_lists($filter = 0, &$tree = null);
 
     /**
      * Create a new list assigned to the current user
