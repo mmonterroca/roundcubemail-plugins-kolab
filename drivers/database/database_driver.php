@@ -868,7 +868,7 @@ class database_driver extends calendar_driver
                 }
 
                 // stop adding events for inifinite recurrence after 20 years
-                if (++$count > 999 || (empty($recurrence->recurEnd) && empty($recurrence->recurCount) && $next_start->format('Y') > date('Y') + 20)) {
+                if (++$count > 999 || ($recurrence->end() === false && $next_start->format('Y') > date('Y') + 20)) {
                     break;
                 }
             }
