@@ -34,3 +34,32 @@ The community calendar branch adds:
 
 Changes are kept focused so they can still be submitted back to Kolab.
 Upstream licensing and copyright notices remain applicable.
+
+## Updating from Kolab
+
+A clone of this GitHub repository does not automatically include the external
+upstream remote. Add it once, then fast-forward the clean mirror branch:
+
+```bash
+git remote add upstream https://git.kolab.org/source/roundcubemail-plugins-kolab.git
+git fetch upstream --tags
+git switch master
+git merge --ff-only upstream/master
+git push origin master
+```
+
+Production changes belong on a `community/*` branch based on an official
+Kolab tag. Keep `master` clean. To publish the calendar package, split its
+subdirectory into a package-root branch and tag that split commit with a
+Composer-compatible numeric version:
+
+```bash
+git subtree split --prefix=plugins/calendar \
+  --branch calendar-community-3.6 community/calendar-3.6
+git tag -a 3.6.1.2 calendar-community-3.6
+git push origin community/calendar-3.6 calendar-community-3.6 3.6.1.2
+```
+
+Run PHP syntax checks and downstream calendar synchronization tests before
+publishing a new tag. Never apply the historical patch files on top of a
+community release: their changes are already included.
