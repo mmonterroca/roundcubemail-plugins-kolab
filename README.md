@@ -17,7 +17,8 @@ https://git.kolab.org/source/roundcubemail-plugins-kolab/
 - `calendar-community-3.6` is generated from `plugins/calendar` and can be
   installed as the `kolab/calendar` Composer package.
 
-Stable community releases use versions such as `3.6.1-community.2`. Upstream
+Stable community releases use a fourth numeric component, such as `3.6.1.2`,
+so Composer can distinguish them from Kolab releases. Upstream
 changes should be fetched from the `upstream` remote and incorporated before
 cutting a new community release.
 
