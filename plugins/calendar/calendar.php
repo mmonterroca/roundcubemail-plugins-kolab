@@ -70,6 +70,7 @@ class calendar extends rcube_plugin
         'calendar_event_coloring'      => 0,
         'calendar_time_indicator'      => true,
         'calendar_allow_invite_shared' => false,
+        'calendar_itip_autoimport_pending' => false,
         'calendar_itip_send_option'    => 3,
         'calendar_itip_after_action'   => 0,
     ];
@@ -2170,6 +2171,12 @@ $("#rcmfd_new_category").keypress(function(event) {
 
         $event['className'] = !empty($event['className']) ? explode(' ', $event['className']) : [];
 
+        if ($partstat = $this->event_partstat($event)) {
+            $event['className'][] = 'fc-invitation-' . $partstat;
+            $event['className'][] = 'fc-' . $partstat;
+            $event['className'] = array_values(array_unique($event['className']));
+        }
+
         if ($event['allDay']) {
             $event['end'] = $event['end']->add(new DateInterval('P1D'));
         }
@@ -2927,22 +2934,218 @@ $("#rcmfd_new_category").keypress(function(event) {
     /**
      * Find an event in user calendars
      */
-    protected function find_event($event, &$mode)
+    protected function find_event(&$event, &$mode)
     {
         $this->load_driver();
 
         // We search for writeable calendars in personal namespace by default
         $mode   = calendar_driver::FILTER_WRITEABLE | calendar_driver::FILTER_PERSONAL;
-        $result = $this->driver->get_event($event, $mode);
+        $lookup = $event;
+
+        // The database driver expands recurring events after converting the
+        // master to the server timezone. Incoming RECURRENCE-ID values retain
+        // their event timezone, so normalize the lookup identifier first.
+        if ($this->rc->config->get('calendar_driver') == 'database'
+            && empty($event['allday'])
+            && !empty($event['_instance'])
+        ) {
+            $instance = !empty($event['recurrence_date']) && $event['recurrence_date'] instanceof DateTimeInterface
+                ? clone $event['recurrence_date']
+                : rcube_utils::anytodatetime($event['_instance'], $this->lib->timezone);
+
+            if ($instance instanceof DateTimeInterface) {
+                $instance->setTimezone(new DateTimeZone(date_default_timezone_get()));
+                $lookup['_instance'] = $instance->format(libcalendaring::recurrence_id_format($event));
+            }
+        }
+
+        $result = $this->driver->get_event($lookup, $mode);
         // ... now check shared folders if not found
         if (!$result) {
-            $result = $this->driver->get_event($event, calendar_driver::FILTER_WRITEABLE | calendar_driver::FILTER_SHARED);
+            $result = $this->driver->get_event($lookup, calendar_driver::FILTER_WRITEABLE | calendar_driver::FILTER_SHARED);
             if ($result) {
                 $mode |= calendar_driver::FILTER_SHARED;
             }
         }
 
+        // Fall back to the original identifier for existing data written in
+        // the event timezone or for backends with a different convention.
+        if (!$result && ($lookup['_instance'] ?? null) != ($event['_instance'] ?? null)) {
+            $result = $this->driver->get_event($event, $mode);
+            if (!$result) {
+                $result = $this->driver->get_event($event, calendar_driver::FILTER_WRITEABLE | calendar_driver::FILTER_SHARED);
+                if ($result) {
+                    $mode |= calendar_driver::FILTER_SHARED;
+                }
+            }
+        } elseif ($result && !empty($lookup['_instance'])) {
+            // Keep the database identifier stable when the matching generated
+            // occurrence is converted into a persisted exception.
+            $event['_instance'] = $lookup['_instance'];
+        }
+
         return $result;
+    }
+
+    /**
+     * Find the current user's participant status in an event attendee list.
+     */
+    protected function event_partstat($event)
+    {
+        if (empty($event['attendees']) || !is_array($event['attendees'])) {
+            return null;
+        }
+
+        $emails = $this->get_user_emails();
+
+        foreach ($event['attendees'] as $attendee) {
+            $email  = isset($attendee['email']) ? strtolower($attendee['email']) : null;
+            $status = isset($attendee['status']) ? strtolower($attendee['status']) : null;
+
+            if ($email && $status && in_array($email, $emails)) {
+                return in_array($status, ['needs-action', 'tentative', 'declined']) ? $status : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Compare two iTip event copies for auto-import idempotency.
+     */
+    protected function itip_event_is_newer($event, $existing)
+    {
+        $event_sequence    = intval($event['sequence'] ?? 0);
+        $existing_sequence = intval($existing['sequence'] ?? 0);
+        $is_instance       = !empty($event['_instance'])
+            || !empty($event['recurrence_date'])
+            || !empty($existing['recurrence_id']);
+
+        if ($event_sequence != $existing_sequence && !$is_instance) {
+            return $event_sequence > $existing_sequence;
+        }
+
+        if ($event_sequence > $existing_sequence) {
+            return true;
+        }
+
+        return $this->event_changed_timestamp($event) > $this->event_changed_timestamp($existing);
+    }
+
+    /**
+     * Normalize an event change timestamp for comparisons.
+     */
+    protected function event_changed_timestamp($event)
+    {
+        $changed = $event['changed'] ?? null;
+
+        if ($changed instanceof DateTimeInterface) {
+            return intval($changed->format('U'));
+        }
+
+        return $changed ? intval($changed) : 0;
+    }
+
+    /**
+     * Automatically add incoming iTip REQUESTs to the default calendar as pending.
+     */
+    protected function mail_autoimport_pending_itip($event)
+    {
+        $method = $event['_method'] ?? null;
+
+        if (!$this->rc->config->get('calendar_itip_autoimport_pending', $this->defaults['calendar_itip_autoimport_pending'])
+            || empty($event['uid'])
+            || !in_array($method, ['REQUEST', 'CANCEL'])
+        ) {
+            return false;
+        }
+
+        $mode     = 0;
+        $existing = $this->find_event($event, $mode);
+
+        $calendars = $this->driver->list_calendars($mode);
+        $calendar  = $existing ? ($calendars[$existing['calendar']] ?? null) : $this->get_default_calendar($calendars);
+
+        if (empty($calendar) || empty($calendar['editable'])) {
+            return false;
+        }
+
+        $event['calendar']  = $calendar['id'];
+
+        if ($existing) {
+            if (!$this->itip_event_is_newer($event, $existing)) {
+                return false;
+            }
+
+            $event['id']       = $existing['id'];
+            $event['calendar'] = $existing['calendar'];
+            $this->lib->merge_attendees($event, $existing, '');
+
+            if ($method == 'CANCEL') {
+                $event['status']    = 'CANCELLED';
+                $event['free_busy'] = 'free';
+            } else {
+                $event['free_busy'] = 'tentative';
+                if (!$this->set_pending_partstat($event)) {
+                    return false;
+                }
+            }
+
+            return $this->driver->edit_event($event);
+        }
+
+        // Never create a standalone event from a cancellation.
+        if ($method == 'CANCEL') {
+            return false;
+        }
+
+        $event['free_busy'] = 'tentative';
+        if (!$this->set_pending_partstat($event)) {
+            return false;
+        }
+
+        return $this->driver->new_event($event);
+    }
+
+    /**
+     * Set this user's attendee PARTSTAT to NEEDS-ACTION without sending an RSVP.
+     */
+    protected function set_pending_partstat(&$event)
+    {
+        $emails = $this->get_user_emails();
+        $found  = false;
+
+        foreach ((array) ($event['attendees'] ?? []) as $i => $attendee) {
+            $role  = $attendee['role'] ?? null;
+            $email = isset($attendee['email']) ? strtolower($attendee['email']) : null;
+
+            if ($role == 'ORGANIZER' || !$email || !in_array($email, $emails)) {
+                continue;
+            }
+
+            $event['attendees'][$i]['status'] = 'NEEDS-ACTION';
+
+            if ($role != 'NON-PARTICIPANT') {
+                $event['attendees'][$i]['rsvp'] = true;
+            }
+
+            $found = true;
+        }
+
+        if (!$found && $this->rc->config->get('calendar_allow_itip_uninvited', true)) {
+            $sender_identity = $this->rc->user->list_emails(true);
+            $event['attendees'][] = [
+                'name'   => $sender_identity['name'],
+                'email'  => $sender_identity['email'],
+                'role'   => 'OPT-PARTICIPANT',
+                'status' => 'NEEDS-ACTION',
+                'rsvp'   => true,
+            ];
+
+            return true;
+        }
+
+        return $found;
     }
 
     /**
@@ -3276,6 +3479,10 @@ $("#rcmfd_new_category").keypress(function(event) {
                 $append   = '';
                 $date_str = $this->rc->format_date(clone $event['start'], $this->rc->config->get('date_format'), empty($event['start']->_dateonly));
                 $date     = new DateTime($event['start']->format('Y-m-d') . ' 12:00:00', new DateTimeZone('UTC'));
+
+                if (in_array($ical_objects->method, ['REQUEST', 'CANCEL'])) {
+                    $this->mail_autoimport_pending_itip($event);
+                }
 
                 // prepare a small agenda preview to be filled with actual event data on async request
                 if ($ical_objects->method == 'REQUEST') {
