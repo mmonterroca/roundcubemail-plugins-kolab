@@ -1,7 +1,7 @@
 # Community calendar build
 
 This directory is published from the
-`community/calendar-itip-fixes` branch of:
+`community/calendar-3.6` branch of:
 
 https://github.com/mmonterroca/roundcubemail-plugins-kolab
 
