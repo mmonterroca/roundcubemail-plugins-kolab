@@ -10,11 +10,14 @@ https://git.kolab.org/source/roundcubemail-plugins-kolab/
 ## Branches
 
 - `master` mirrors Kolab's upstream `master` without local changes.
-- `community/calendar-itip-fixes` carries the maintained calendar fixes.
-- `calendar-community` is generated from `plugins/calendar` and can be
+- `community/calendar-3.6` carries the production calendar fixes on top of
+  Kolab's official 3.6.1 tag.
+- `community/calendar-itip-fixes` follows current upstream development for
+  compatibility testing.
+- `calendar-community-3.6` is generated from `plugins/calendar` and can be
   installed as the `kolab/calendar` Composer package.
 
-Community releases use versions such as `3.6.1-community.1`. Upstream
+Stable community releases use versions such as `3.6.1-community.2`. Upstream
 changes should be fetched from the `upstream` remote and incorporated before
 cutting a new community release.
 
