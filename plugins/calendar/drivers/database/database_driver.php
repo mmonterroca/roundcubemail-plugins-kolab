@@ -329,15 +329,16 @@ class database_driver extends calendar_driver
         $this->rc->db->query(
             "INSERT INTO `{$this->db_events}`"
             . " (`calendar_id`, `created`, `changed`, `uid`, `recurrence_id`, `instance`,"
-                . " `isexception`, `start`, `end`, `all_day`, `recurrence`, `title`, `description`,"
+                . " `isexception`, `sequence`, `start`, `end`, `all_day`, `recurrence`, `title`, `description`,"
                 . " `location`, `categories`, `url`, `free_busy`, `priority`, `sensitivity`,"
                 . " `status`, `attendees`, `alarms`, `notifyat`)"
-            . " VALUES (?, $now, $now, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            . " VALUES (?, $now, $now, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             $event['calendar'],
             strval($event['uid']),
             isset($event['recurrence_id']) ? intval($event['recurrence_id']) : 0,
             isset($event['_instance']) ? strval($event['_instance']) : '',
             isset($event['isexception']) ? intval($event['isexception']) : 0,
+            isset($event['sequence']) ? intval($event['sequence']) : 0,
             $event['start']->format(self::DB_DATE_FORMAT),
             $event['end']->format(self::DB_DATE_FORMAT),
             intval($event['all_day']),
@@ -674,7 +675,7 @@ class database_driver extends calendar_driver
         $free_busy   = isset($event['free_busy']) ? strtolower($event['free_busy']) : '';
 
         $event['_recurrence'] = rtrim($rrule, ';');
-        $event['free_busy']   = $this->free_busy_map[$free_busy] ?? null;
+        $event['free_busy']   = $this->free_busy_map[$free_busy] ?? $this->free_busy_map['busy'];
         $event['sensitivity'] = $this->sensitivity_map[$sensitivity] ?? 0;
         $event['all_day']     = !empty($event['allday']) ? 1 : 0;
 
